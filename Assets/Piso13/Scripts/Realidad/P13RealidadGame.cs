@@ -41,6 +41,11 @@ namespace Piso13.Realidad
         public bool Flashlight = true;
         public bool Crouched = false;
         public bool IsSprinting = false;
+        [Tooltip("Radio de colisión física del jugador (ajusta para entrar en huecos o pasillos estrechos)")]
+        [Range(0.05f, 0.40f)]
+        public float PlayerCollisionRadius = 0.18f;
+        [Tooltip("Capas sólidas que bloquean el paso del jugador")]
+        public LayerMask SolidCollisionLayers = ~((1 << 2) | (1 << 4) | (1 << 5) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11)); // Ignora IgnoreRaycast, Water, UI y CamaraSolo
 
         [Header("Estado de Juego")]
         public GamePhase Phase = GamePhase.Playing;
@@ -164,6 +169,10 @@ namespace Piso13.Realidad
                 UI = GetComponent<P13RealidadUI>() ?? gameObject.AddComponent<P13RealidadUI>();
                 UI.Game = this;
             }
+
+            // Optimización de tasa de refresco y VSync para eliminar tirones (Frame Pacing consistente)
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 60;
 
             if (_sceneBindings != null)
             {
@@ -880,12 +889,16 @@ namespace Piso13.Realidad
                 HumanMaskAnomaly.Tick(dt);
             }
 
-            // Actualizar vista y luces dinámicas
-            UpdateCameraView(dt);
+            // Actualizar luces dinámicas con observador en la posición del jugador/cámara
             if (World != null && View != null)
             {
                 World.UpdateLights(View.transform.position, 6, 1, 1f);
             }
+        }
+
+        void LateUpdate()
+        {
+            UpdateCameraView(Mathf.Min(0.05f, Time.deltaTime));
         }
 
         void CheckModalCloseInput()
@@ -1185,14 +1198,9 @@ namespace Piso13.Realidad
                 float speed = Crouched ? 0.85f : IsSprinting ? 4.2f : 2.0f;
                 Vector3 moveDelta = (Quaternion.Euler(0, Yaw, 0) * inputDir) * speed * dt;
 
-                if (World != null)
-                {
-                    PlayerPosition = World.Move(PlayerPosition, moveDelta, 0.34f);
-                }
-                else
-                {
-                    PlayerPosition += moveDelta;
-                }
+                // Movimiento directo con resolución física nativa de colliders (Cero bucles en CPU)
+                Vector3 targetDesired = PlayerPosition + moveDelta;
+                PlayerPosition = ResolvePhysicalCollisions(before, targetDesired, PlayerCollisionRadius);
             }
 
             float travelled = Vector3.Distance(before, PlayerPosition);
@@ -1216,6 +1224,54 @@ namespace Piso13.Realidad
             }
 
             View.fieldOfView = Mathf.Lerp(View.fieldOfView, IsSprinting && travelled > 0.001f ? 78f : 72f, dt * 10f);
+        }
+
+        static readonly Collider[] _physHitBuffer = new Collider[16];
+
+        Vector3 ResolvePhysicalCollisions(Vector3 fromPos, Vector3 targetPos, float radius)
+        {
+            Vector3 delta = targetPos - fromPos;
+            if (delta.sqrMagnitude < 0.000001f) return targetPos;
+
+            // Resolver colisión deslizante en X y Z
+            Vector3 testX = fromPos + new Vector3(delta.x, 0, 0);
+            if (HasSolidPhysicalCollision(testX, radius))
+            {
+                testX = fromPos; // Bloquear avance en X
+            }
+
+            Vector3 testXZ = testX + new Vector3(0, 0, delta.z);
+            if (HasSolidPhysicalCollision(testXZ, radius))
+            {
+                testXZ = testX; // Bloquear avance en Z
+            }
+
+            return testXZ;
+        }
+
+        bool HasSolidPhysicalCollision(Vector3 checkPos, float radius)
+        {
+            // PlayerPosition en el juego está a nivel del centro/torso (~0.8m) respecto al suelo (~0m)
+            // Para una persona de pie, los centros esféricos de la cápsula van desde ~0.35m hasta ~1.45m de altura mundial
+            float bottomY = 0.35f;
+            float topY = Crouched ? 0.75f : 1.45f;
+            Vector3 p1 = new Vector3(checkPos.x, bottomY, checkPos.z);
+            Vector3 p2 = new Vector3(checkPos.x, topY, checkPos.z);
+
+            int mask = SolidCollisionLayers.value != 0 ? SolidCollisionLayers.value : ~((1 << 2) | (1 << 4) | (1 << 5) | (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11));
+            int hitCount = Physics.OverlapCapsuleNonAlloc(p1, p2, radius, _physHitBuffer, mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < hitCount; i++)
+            {
+                var col = _physHitBuffer[i];
+                if (col == null || col.isTrigger) continue;
+
+                // Ignorar colisionadores del propio jugador o del enemigo si tienen
+                if (col.CompareTag("Player") || (Enemy != null && col.transform.IsChildOf(Enemy.transform)))
+                    continue;
+
+                return true;
+            }
+            return false;
         }
 
         void InteractDoor()
@@ -1627,7 +1683,9 @@ namespace Piso13.Realidad
                     float amp = Crouched ? 0.00065f : IsSprinting ? 0.013f : 0.004f;
                     var desired = new Vector3(Mathf.Sin(headPhase) * amp * 0.6f, Mathf.Cos(headPhase * 2) * amp, Mathf.Sin(headPhase * 2) * amp * 0.3f);
 
-                    bool blocked = World != null && !World.Clear(View.transform.position, View.transform.TransformPoint(new Vector3(0.18f, -0.16f, 0.8f)), 0.12f);
+                    Vector3 handTarget = View.transform.TransformPoint(new Vector3(0.18f, -0.16f, 0.8f));
+                    Vector3 handOrigin = View.transform.position;
+                    bool blocked = Physics.Linecast(handOrigin, handTarget, ~0, QueryTriggerInteraction.Ignore);
                     if (blocked) desired += new Vector3(-0.08f, -0.035f, -0.36f);
 
                     hand.localPosition = blocked ? desired : Vector3.Lerp(hand.localPosition, desired, dt * 14f);
@@ -1721,6 +1779,10 @@ namespace Piso13.Realidad
 
         public void ReplaceBedWithSleepingGuard()
         {
+            // Optimización de tasa de refresco y VSync para eliminar tirones (Frame Pacing consistente)
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 60;
+
             if (_sceneBindings != null)
             {
                 var bed = _sceneBindings.Bed.transform;
@@ -1831,6 +1893,10 @@ namespace Piso13.Realidad
 
         public void SpawnClockPentagramAnomaly()
         {
+            // Optimización de tasa de refresco y VSync para eliminar tirones (Frame Pacing consistente)
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 60;
+
             if (_sceneBindings != null)
             {
                 _sceneBindings.Clock.gameObject.SetActive(true);
@@ -1898,6 +1964,10 @@ namespace Piso13.Realidad
 
         public void RestartSession()
         {
+            // Optimización de tasa de refresco y VSync para eliminar tirones (Frame Pacing consistente)
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 60;
+
             if (_sceneBindings != null)
             {
                 if (Menus != null) Menus.SetPaused(false);
@@ -1934,6 +2004,10 @@ namespace Piso13.Realidad
 #if UNITY_EDITOR
         void OnValidate()
         {
+            // Optimización de tasa de refresco y VSync para eliminar tirones (Frame Pacing consistente)
+            QualitySettings.vSyncCount = 1;
+            Application.targetFrameRate = 60;
+
             if (_sceneBindings != null) return;
             if (VintagePhone != null)
             {

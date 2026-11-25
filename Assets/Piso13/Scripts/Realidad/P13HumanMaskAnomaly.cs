@@ -214,11 +214,6 @@ namespace Piso13.Realidad
             // Mantenido por retrocompatibilidad
         }
 
-        void Update()
-        {
-            Tick(Time.deltaTime);
-        }
-
         public void Tick(float dt)
         {
             if (IsReported) return;

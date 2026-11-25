@@ -11,7 +11,7 @@ namespace Piso13.Realidad
         const float Width = 1152f;
         const float Height = 720f;
 
-        GUIStyle title, heading, body, small, button, warningTitle, modalBody;
+        GUIStyle title, heading, body, small, button, warningTitle, modalBody, promptStyle, realityLabelStyle;
         Color ink = new Color(0.9f, 0.96f, 0.94f);
         Color warningRed = new Color(1f, 0.28f, 0.28f);
         Color teal = new Color(0.24f, 0.75f, 0.68f);
@@ -72,6 +72,19 @@ namespace Piso13.Realidad
                 fontSize = 18,
                 fontStyle = FontStyle.Bold,
                 alignment = TextAnchor.MiddleCenter
+            };
+
+            promptStyle = new GUIStyle(body)
+            {
+                fontSize = 17,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.MiddleCenter
+            };
+            promptStyle.normal.textColor = ink;
+
+            realityLabelStyle = new GUIStyle(small)
+            {
+                fontStyle = FontStyle.Bold
             };
         }
 
@@ -136,13 +149,6 @@ namespace Piso13.Realidad
             {
                 var promptRect = new Rect(Width / 2 - 425, Height / 2 + 25, 850, 38);
                 Panel(promptRect, 0.90f, new Color(0.04f, 0.08f, 0.10f, 0.92f));
-                var promptStyle = new GUIStyle(body)
-                {
-                    fontSize = 17,
-                    fontStyle = FontStyle.Bold,
-                    alignment = TextAnchor.MiddleCenter
-                };
-                promptStyle.normal.textColor = ink;
                 // [E] / [R] se muestran como la tecla o el botón del mando en uso (InputPrompts)
                 Turno0313.InputPrompts.Label(promptRect, Turno0313.InputPrompts.FromKeys(Game.CurrentInteractionPrompt), promptStyle);
             }
@@ -180,13 +186,8 @@ namespace Piso13.Realidad
                     realityStatus = $"LA DISTORSIÓN DE LA REALIDAD ES INMINENTE:  {Mathf.CeilToInt(r)}%";
                 }
 
-                var labelStyle = new GUIStyle(small)
-                {
-                    fontStyle = FontStyle.Bold
-                };
-                labelStyle.normal.textColor = barColor;
-
-                GUI.Label(new Rect(355, 26, 550, 26), realityStatus, labelStyle);
+                realityLabelStyle.normal.textColor = barColor;
+                GUI.Label(new Rect(355, 26, 550, 26), realityStatus, realityLabelStyle);
 
                 // Barra de fondo
                 Panel(new Rect(355, 54, 550, 22), 0.9f, new Color(0.08f, 0.12f, 0.14f, 1f));

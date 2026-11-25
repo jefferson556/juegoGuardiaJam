@@ -58,6 +58,50 @@ namespace Piso13.Realidad
             _linkedVisual = visual;
             if (visual != null) visual.SetParent(transform, true);
         }
+
+        void Awake()
+        {
+            EnsurePhysicalCollider();
+        }
+
+        /// <summary>
+        /// Genera y sincroniza un BoxCollider nativo de Unity basado en _size para paredes, muebles y obstáculos.
+        /// </summary>
+        [ContextMenu("Generar / Sincronizar BoxCollider")]
+        public void EnsurePhysicalCollider()
+        {
+            // Solo generar colliders sólidos para paredes, muebles y obstáculos de piso 12
+            // OfficeDoorObstacle (BloqueoPuerta) se gestiona dinámicamente según el estado de la puerta
+            bool isPhysicalObstacle = _kind == SpatialKind.Wall || 
+                                     _kind == SpatialKind.Furniture || 
+                                     _kind == SpatialKind.Floor12Obstacle;
+
+            if (!isPhysicalObstacle)
+            {
+                if (_kind == SpatialKind.OfficeDoorObstacle)
+                {
+                    // Crear el collider para la puerta pero deshabilitado por defecto (la puerta inicia abierta)
+                    var doorBox = GetComponent<BoxCollider>();
+                    if (doorBox == null) doorBox = gameObject.AddComponent<BoxCollider>();
+                    doorBox.size = _size;
+                    doorBox.center = Vector3.zero;
+                    doorBox.isTrigger = false;
+                    doorBox.enabled = false;
+                }
+                return;
+            }
+
+            var box = GetComponent<BoxCollider>();
+            if (box == null)
+            {
+                box = gameObject.AddComponent<BoxCollider>();
+            }
+
+            box.size = _size;
+            box.center = Vector3.zero;
+            box.isTrigger = false;
+        }
+
         void OnDrawGizmosSelected()
         {
             Gizmos.color = _kind == SpatialKind.Room || _kind == SpatialKind.FloorBounds ? Color.green : _kind == SpatialKind.CCTV ? Color.cyan : Color.yellow;

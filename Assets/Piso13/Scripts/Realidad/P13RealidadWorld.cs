@@ -17,6 +17,7 @@ namespace Piso13.Realidad
         readonly List<Tuple<Material, Color, int>> emitters = new List<Tuple<Material, Color, int>>();
         public P13RealidadSceneBindings Scene { get; private set; }
         readonly Dictionary<Light, float> baseIntensities = new Dictionary<Light, float>();
+        readonly List<KeyValuePair<Light, float>> lightDistances = new List<KeyValuePair<Light, float>>();
 
         public P13RealidadWorld(WorldData d)
         {
@@ -218,12 +219,30 @@ namespace Piso13.Realidad
 
         public void UpdateLights(Vector3 observer, int budget, float multiplier, float brightness)
         {
-            foreach (var l in Lights.OrderBy(l => (l.transform.position - observer).sqrMagnitude).Select((l, i) => new { l, i }))
+            int count = Lights.Count;
+            if (count > 0)
             {
-                l.l.enabled = l.i < budget;
-                // Escena editable: conservar su base; procedural: usar el ajuste nocturno del repo.
-                float initial = baseIntensities.TryGetValue(l.l, out var value) ? value : (l.l.transform.position.x > 20 ? .32f : .38f);
-                l.l.intensity = initial * multiplier * (1 + brightness);
+                lightDistances.Clear();
+                for (int i = 0; i < count; i++)
+                {
+                    var light = Lights[i];
+                    if (light != null)
+                    {
+                        float distSq = (light.transform.position - observer).sqrMagnitude;
+                        lightDistances.Add(new KeyValuePair<Light, float>(light, distSq));
+                    }
+                }
+
+                lightDistances.Sort((a, b) => a.Value.CompareTo(b.Value));
+
+                int distCount = lightDistances.Count;
+                for (int i = 0; i < distCount; i++)
+                {
+                    var light = lightDistances[i].Key;
+                    light.enabled = i < budget;
+                    float initial = baseIntensities.TryGetValue(light, out var value) ? value : (light.transform.position.x > 20 ? .32f : .38f);
+                    light.intensity = initial * multiplier * (1 + brightness);
+                }
             }
 
             if (OfficeDoor != null)
@@ -232,6 +251,14 @@ namespace Piso13.Realidad
                 {
                     var endpoint = DoorClosed ? Scene.DoorClosed : Scene.DoorOpen;
                     OfficeDoor.SetPositionAndRotation(endpoint.position, endpoint.rotation);
+
+                    // Sincronizar el collider físico de BloqueoPuerta con el estado de la puerta
+                    var doorObstacle = Scene.OfKind(P13RealidadSpatialAuthoring.SpatialKind.OfficeDoorObstacle).FirstOrDefault();
+                    if (doorObstacle != null)
+                    {
+                        var col = doorObstacle.GetComponent<Collider>();
+                        if (col != null) col.enabled = DoorClosed;
+                    }
                 }
                 else OfficeDoor.localPosition = new Vector3(DoorClosed ? 0 : 1.85f, 1.35f, -3);
             }

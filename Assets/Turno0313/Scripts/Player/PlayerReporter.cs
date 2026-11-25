@@ -11,6 +11,9 @@ namespace Turno0313
         [SerializeField] AudioClip correctClip;
         [SerializeField] AudioClip wrongClip;
 
+        // Event triggered when player attempts to report (notifies enemies to initiate pursuit)
+        public static event System.Action<Vector3> OnReportTriggered;
+
         // True when the crosshair is on something that can be reported (every prop, normal or not).
         public bool Aiming { get; private set; }
         PlayerController player;
@@ -28,6 +31,8 @@ namespace Turno0313
 
             if (!manager || !player.HasControl || !GameInput.Report.WasPressedThisFrame())
                 return;
+
+            OnReportTriggered?.Invoke(player.transform.position);
             switch (manager.Report(target, ReportSource.Player))
             {
                 case ReportResult.Correct:
