@@ -135,3 +135,5 @@ Desktop.ini
 # Optional: Uncomment if you don't want
 # to share Visual Studio workload settings
 # /.vsconfigProfilerCaptures/
+
+ProfilerCaptures/
