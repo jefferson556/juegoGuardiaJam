@@ -13,6 +13,15 @@ namespace Piso13.Realidad
         public static bool IsPlayerHidden { get; private set; }
         public static Vector3 LastKnownPosition { get; private set; }
 
+        public static void SetPlayerHidden(bool hidden, Vector3 position)
+        {
+            IsPlayerHidden = hidden;
+            if (hidden)
+            {
+                LastKnownPosition = position;
+            }
+        }
+
         [SerializeField] string enterMessage = "Te has escondido.";
         [SerializeField] string exitMessage = "";
 

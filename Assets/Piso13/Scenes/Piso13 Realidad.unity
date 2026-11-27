@@ -14189,7 +14189,7 @@ Transform:
   m_GameObject: {fileID: 768740857}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -7.995, y: 0.775, z: 0.414}
+  m_LocalPosition: {x: -5.556, y: 0.8, z: 0.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -16857,6 +16857,10 @@ MonoBehaviour:
   PatrolWaypoints: []
   currentWaypointIndex: 0
   waypointWaitTimer: 0
+  patrolWaitMin: 0.6
+  patrolWaitMax: 1.2
+  patrolBaseSpeed: 1.45
+  investigateBaseSpeed: 1.6
   modelName: MonsterGuard
   characterHeight: 2.22
   defaultSpawnPosition: {x: 6.8, y: 0.8, z: 6.2}
@@ -19022,7 +19026,7 @@ Transform:
   m_GameObject: {fileID: 1164369243}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -6.361}
+  m_LocalPosition: {x: 0, y: 0.8, z: -5.301}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -25312,7 +25316,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 80a7d3a687c3d6b49bb5e9333ca633b4, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -6.0358
+      value: -6.768
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 80a7d3a687c3d6b49bb5e9333ca633b4, type: 3}
       propertyPath: m_LocalRotation.w
@@ -25348,7 +25352,7 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 91aa6829db2144fe925b9045afdf5c77, type: 2}
     - target: {fileID: 919132149155446097, guid: 80a7d3a687c3d6b49bb5e9333ca633b4, type: 3}
       propertyPath: m_Name
-      value: Locker_ancho (1)
+      value: Locker_ancho
       objectReference: {fileID: 0}
     - target: {fileID: 8017815783547229453, guid: 80a7d3a687c3d6b49bb5e9333ca633b4, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'

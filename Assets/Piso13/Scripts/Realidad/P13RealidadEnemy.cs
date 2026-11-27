@@ -148,7 +148,6 @@ namespace Piso13.Realidad
 
         public void AutoDetectPatrolPoints()
         {
-            if (PatrolWaypoints != null && PatrolWaypoints.Length > 0) return;
             var zone = GameObject.Find("Zona_Almacen_Patrol");
             if (zone != null)
             {
@@ -160,8 +159,28 @@ namespace Piso13.Realidad
                 if (list.Count > 0)
                 {
                     PatrolWaypoints = list.ToArray();
-                    Debug.Log($"[RealidadEnemy] Se cargaron automáticamente {PatrolWaypoints.Length} waypoints de 'Zona_Almacen_Patrol'.");
+                    Debug.Log($"[RealidadEnemy] Se cargaron {PatrolWaypoints.Length} waypoints de 'Zona_Almacen_Patrol'.");
+                    return;
                 }
+            }
+
+            // Si por alguna razón no existe el GameObject o no tiene hijos, usar puntos de respaldo
+            if (PatrolWaypoints == null || PatrolWaypoints.Length == 0)
+            {
+                var fallbackParent = new GameObject("Zona_Almacen_Patrol_Fallback");
+                var wp1 = new GameObject("Punto1_Safe").transform;
+                wp1.position = new Vector3(6.0f, 0.8f, 6.2f);
+                wp1.SetParent(fallbackParent.transform);
+
+                var wp2 = new GameObject("Punto2_Safe").transform;
+                wp2.position = new Vector3(4.7f, 0.8f, 5.8f);
+                wp2.SetParent(fallbackParent.transform);
+
+                var wp3 = new GameObject("Punto3_Safe").transform;
+                wp3.position = new Vector3(5.5f, 0.8f, 4.3f);
+                wp3.SetParent(fallbackParent.transform);
+
+                PatrolWaypoints = new Transform[] { wp1, wp2, wp3 };
             }
         }
 
@@ -443,7 +462,7 @@ namespace Piso13.Realidad
             Debug.Log("[RealidadEnemy] Todas las anomalías completadas. Enemigo regresa en paz al Almacén.");
         }
 
-        public void StartHunting(float delayBeforeMoving = 10.0f)
+        public void StartHunting(float delayBeforeMoving = 0f)
         {
             if (PatrolWaypoints == null || PatrolWaypoints.Length == 0)
             {
@@ -452,7 +471,7 @@ namespace Piso13.Realidad
 
             IsHunting = true;
             State = RealidadEnemyState.Patrolling;
-            decisionTimer = delayBeforeMoving; // Espera exactamente 10 segundos tras hacer spawn antes de moverse
+            decisionTimer = delayBeforeMoving;
             memory = null;
             confidence = 0f;
             Alert = 0f;
@@ -464,6 +483,10 @@ namespace Piso13.Realidad
                 Agent.ResetPath();
             }
             if (navigator != null) navigator.ClearPath();
+
+            // Asignar primer destino de inmediato
+            PickNextDestination();
+            Debug.Log($"[RealidadEnemy] Enemigo iniciado en estado Patrolling con espera de {delayBeforeMoving:F1}s.");
         }
 
         // =====================================================================
@@ -657,9 +680,23 @@ namespace Piso13.Realidad
 
             _lastSightCheckTime = clock;
 
-            // 1. Raycast físico nativo contra colliders 3D (paredes generadas, casilleros, puertas)
             Vector3 eye = Position + Vector3.up * 1.5f;
             Vector3 targetHead = Game.PlayerPosition + Vector3.up * Mathf.Max(0.5f, Game.EyeHeight - 0.2f);
+            Vector3 targetTorso = Game.PlayerPosition + Vector3.up * 0.9f;
+
+            // 1. Comprobación geométrica autorizada con los obstáculos de paredes del mundo (World.Clear)
+            if (Game.World != null)
+            {
+                bool clearHead = Game.World.Clear(eye, targetHead);
+                bool clearTorso = Game.World.Clear(eye, targetTorso);
+                if (!clearHead || !clearTorso)
+                {
+                    _cachedLineOfSight = false;
+                    return false;
+                }
+            }
+
+            // 2. Raycast físico nativo contra colliders 3D (paredes, casilleros, puertas)
             Vector3 delta = targetHead - eye;
             float dist = delta.magnitude;
             if (dist > 0.3f)
@@ -675,7 +712,7 @@ namespace Piso13.Realidad
                 }
             }
 
-            // 2. Comprobación complementaria con NavMesh para verificar si el corte de la sala bloquea la visión directa
+            // 3. Comprobación complementaria con NavMesh para verificar si el corte del mapa bloquea la visión
             if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
             {
                 NavMeshHit navHit;
@@ -805,9 +842,14 @@ namespace Piso13.Realidad
 
                 if (!DisableProximityCapture && State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
                 {
-                    // Si lo ve de cerca (< 4.0m), lleva linterna encendida, o confirma visión: inicia cacería directa
-                    if (confidence >= 0.35f || distance < 4.0f || flashlightOn)
+                    // Si lo ve de cerca (< 4.0m) o acumula suficiente confianza visual: inicia cacería directa
+                    // Si lleva linterna a mayor distancia, acumula confianza rápidamente antes de pasar a Hunting
+                    if (confidence >= 0.35f || distance < 4.0f || (flashlightOn && confidence >= 0.15f))
                     {
+                        if (State != RealidadEnemyState.Hunting)
+                        {
+                            Debug.Log($"[RealidadEnemy] ¡Jugador avistado! Iniciando Cacería (dist={distance:F1}m, conf={confidence:F2}, linterna={flashlightOn})");
+                        }
                         State = RealidadEnemyState.Hunting;
                     }
                     else if (State != RealidadEnemyState.Hunting)
@@ -1025,11 +1067,8 @@ namespace Piso13.Realidad
                         }
                         else
                         {
-                            // Si no tiene ruta ni está pendiente, forzamos asignarle una si no la tiene
-                            if (decisionTimer <= 0f)
-                            {
-                                reachedPatrol = true;
-                            }
+                            // Si no tiene ruta ni está pendiente, necesita elegir destino inmediatamente
+                            reachedPatrol = true;
                         }
                     }
                 }

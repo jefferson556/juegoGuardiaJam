@@ -108,7 +108,41 @@ namespace Piso13.Realidad
         public float PhoneExitDistance = 1.9f;
         public P13VintagePhone VintagePhone { get; private set; }
         public bool IsPhoneCallActive { get; private set; }
-        public bool IsPlayerMovementFrozen { get; private set; }
+        public bool IsPlayerMovementFrozen { get; set; }
+        public bool IsInLocker { get; private set; }
+        private float lockerBaseYaw;
+
+        /// <summary>
+        /// Activa o desactiva el estado de escondite dentro de un casillero (Locker).
+        /// </summary>
+        public void SetLockerHidden(bool hidden)
+        {
+            IsInLocker = hidden;
+            IsPlayerMovementFrozen = hidden;
+            if (hidden)
+            {
+                lockerBaseYaw = Yaw;
+                HideFlashlightAndHand();
+                P13HidingSpot.SetPlayerHidden(true, PlayerPosition);
+            }
+            else
+            {
+                RestoreFlashlightAndHand();
+                P13HidingSpot.SetPlayerHidden(false, PlayerPosition);
+            }
+        }
+
+        public void HideFlashlightAndHand()
+        {
+            if (flashlight) flashlight.enabled = false;
+            if (hand) hand.gameObject.SetActive(false);
+        }
+
+        public void RestoreFlashlightAndHand()
+        {
+            if (flashlight) flashlight.enabled = Flashlight;
+            if (hand) hand.gameObject.SetActive(Flashlight);
+        }
 
         // Componentes internos
         Light flashlight;
@@ -259,10 +293,39 @@ namespace Piso13.Realidad
             if (endingZombieAudio != null) endingZombieAudio.Stop();
             EndingSequenceTriggered = false; EndingPhoneRinging = false; IsRealityFrozen = false;
             isEndingCinematicActive = false; endingPhoneTimer = 5f; IsPlayerMovementFrozen = false;
+            IsInLocker = false;
+            AutoSetupLockers();
             headPhase = 0f; noiseDistance = 0f; cctvLook = Vector2.zero;
             Audio.ResetSession(); Time.timeScale = 1f; AudioListener.pause = false;
             UpdateCameraView(0f);
             return true;
+        }
+
+        void AutoSetupLockers()
+        {
+            // Detectar todos los lockers en la escena que contengan "Locker" en el nombre
+            var allObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
+            foreach (var go in allObjects)
+            {
+                if (go.name.ToLower().Contains("locker") && !go.name.Contains("LockerHidingSpot"))
+                {
+                    // Si no tiene el componente de escondite, agregarlo
+                    var spot = go.GetComponent<P13LockerHidingSpot>();
+                    if (spot == null)
+                    {
+                        spot = go.AddComponent<P13LockerHidingSpot>();
+                    }
+
+                    // Asegurar que tenga un BoxCollider para ser detectado por raycast e interacción
+                    var col = go.GetComponent<BoxCollider>();
+                    if (col == null)
+                    {
+                        col = go.AddComponent<BoxCollider>();
+                        col.size = new Vector3(0.85f, 1.9f, 0.75f);
+                        col.center = new Vector3(0f, 0.95f, 0f);
+                    }
+                }
+            }
         }
 
         void OnDestroy()
@@ -507,8 +570,9 @@ namespace Piso13.Realidad
                 {
                     Enemy.InitNavigation(World);
                 }
-                Enemy.StartHunting(10.0f);
-                Debug.Log("[P13RealidadGame] Guardia spawneado tras la advertencia. Esperará 10 segundos antes de comenzar a moverse.");
+                // Iniciar patrullaje de inmediato con una breve pausa natural de 1.5s en lugar de 10s de parálisis
+                Enemy.StartHunting(1.5f);
+                Debug.Log("[P13RealidadGame] Guardia spawneado tras la advertencia. Iniciando patrullaje.");
             }
         }
 
@@ -1080,10 +1144,19 @@ namespace Piso13.Realidad
                 return;
             }
 
-            if (Cursor.lockState == CursorLockMode.Locked && !IsPlayerMovementFrozen)
+            if (Cursor.lockState == CursorLockMode.Locked)
             {
-                Yaw += mouseDelta.x * 2.0f;
-                Pitch = Mathf.Clamp(Pitch - mouseDelta.y * 2.0f, -65f, 65f);
+                if (IsInLocker)
+                {
+                    // Mirada restringida dentro del locker (-35° a +35° de yaw, -25° a +25° de pitch)
+                    Yaw = Mathf.Clamp(Yaw + mouseDelta.x * 1.5f, lockerBaseYaw - 35f, lockerBaseYaw + 35f);
+                    Pitch = Mathf.Clamp(Pitch - mouseDelta.y * 1.5f, -25f, 25f);
+                }
+                else if (!IsPlayerMovementFrozen)
+                {
+                    Yaw += mouseDelta.x * 2.0f;
+                    Pitch = Mathf.Clamp(Pitch - mouseDelta.y * 2.0f, -65f, 65f);
+                }
             }
 
             if (IsPlayerMovementFrozen)
@@ -1094,10 +1167,13 @@ namespace Piso13.Realidad
                 toggleCrouch = false;
                 toggleReport = false;
                 toggleCCTV = false;
-                toggleInteract = false;
+                if (!IsInLocker)
+                {
+                    toggleInteract = false;
+                }
             }
 
-            if (toggleFlash && !IsPlayerMovementFrozen)
+            if (toggleFlash && !IsPlayerMovementFrozen && !IsInLocker)
             {
                 Flashlight = !Flashlight;
                 if (flashlight) flashlight.enabled = Flashlight;
@@ -1112,65 +1188,95 @@ namespace Piso13.Realidad
             float targetHeight = Crouched ? 1.0f : 1.65f;
             EyeHeight = Mathf.Lerp(EyeHeight, targetHeight, dt * 10f);
 
-            // Tecla E: interactuar con el teléfono vintage, con la taza de café o con la puerta
-            if (toggleInteract && !CCTV && !ShowModal && !IsPlayerMovementFrozen)
+            // Tecla E: interactuar con Locker, teléfono vintage, taza de café o puerta
+            if (toggleInteract && !CCTV && !ShowModal)
             {
-                bool interacted = false;
-
-                // 1. Contestar teléfono si está timbrando cerca
-                if (VintagePhone != null && VintagePhone.CanAnswer)
+                // Si el jugador está dentro del casillero, [E] le permite salir
+                if (IsInLocker)
                 {
-                    float distToPhone = Vector3.Distance(PlayerPosition, VintagePhone.transform.position);
-                    if (distToPhone <= VintagePhone.ProximityDistance + 0.25f)
+                    var locker = P13LockerHidingSpot.CurrentOccupiedLocker ?? FindAnyObjectByType<P13LockerHidingSpot>();
+                    if (locker != null && !locker.IsTransitioning)
                     {
-                        if (VintagePhone.AnswerCall())
-                        {
-                            interacted = true;
-                        }
+                        locker.ToggleLocker(this);
                     }
+                    return;
                 }
 
-                // 2. O apuntando directamente con la mirada hacia el teléfono
-                if (!interacted && View != null && VintagePhone != null && VintagePhone.CanAnswer)
+                if (!IsPlayerMovementFrozen)
                 {
-                    Ray ray = new Ray(View.transform.position, View.transform.forward);
-                    RaycastHit hit;
-                    if (Physics.Raycast(ray, out hit, 1.8f))
-                    {
-                        var phone = hit.collider.GetComponentInParent<P13VintagePhone>();
-                        if (phone != null && phone.CanAnswer)
-                        {
-                            if (phone.AnswerCall()) interacted = true;
-                        }
-                    }
-                }
+                    bool interacted = false;
 
-                // 2. Interactuar con la taza de café
-                if (!interacted && View != null)
-                {
-                    Ray ray = new Ray(View.transform.position, View.transform.forward);
-                    RaycastHit hit;
-                    if (Physics.Raycast(ray, out hit, 2.0f))
+                    // 0. Interactuar con casillero (Locker) apuntando directamente a la puerta de frente
+                    if (View != null)
                     {
-                        var cup = hit.collider.GetComponentInParent<P13CoffeeCup>();
-                        if (cup != null)
+                        Ray ray = new Ray(View.transform.position, View.transform.forward);
+                        RaycastHit hit;
+                        if (Physics.Raycast(ray, out hit, 1.8f) || Physics.SphereCast(ray, 0.25f, out hit, 1.8f))
                         {
-                            if (cup.Drink())
+                            var locker = hit.collider.GetComponentInParent<P13LockerHidingSpot>();
+                            if (locker != null && locker.CanPlayerInteract(PlayerPosition, View.transform.forward))
                             {
-                                ShowNotification("Tomaste un buen café", 3.0f);
-                                coffeeTimerActive = true;
-                                coffeeDrinkTimer = 0f;
-                                coffeeHintShown = false;
+                                locker.ToggleLocker(this);
+                                interacted = true;
                             }
-                            interacted = true;
                         }
                     }
-                }
 
-                // 3. Interactuar con la puerta
-                if (!interacted)
-                {
-                    InteractDoor();
+                    // 1. Contestar teléfono si está timbrando cerca
+                    if (!interacted && VintagePhone != null && VintagePhone.CanAnswer)
+                    {
+                        float distToPhone = Vector3.Distance(PlayerPosition, VintagePhone.transform.position);
+                        if (distToPhone <= VintagePhone.ProximityDistance + 0.25f)
+                        {
+                            if (VintagePhone.AnswerCall())
+                            {
+                                interacted = true;
+                            }
+                        }
+                    }
+
+                    // 2. O apuntando directamente con la mirada hacia el teléfono
+                    if (!interacted && View != null && VintagePhone != null && VintagePhone.CanAnswer)
+                    {
+                        Ray ray = new Ray(View.transform.position, View.transform.forward);
+                        RaycastHit hit;
+                        if (Physics.Raycast(ray, out hit, 1.8f))
+                        {
+                            var phone = hit.collider.GetComponentInParent<P13VintagePhone>();
+                            if (phone != null && phone.CanAnswer)
+                            {
+                                if (phone.AnswerCall()) interacted = true;
+                            }
+                        }
+                    }
+
+                    // 2. Interactuar con la taza de café
+                    if (!interacted && View != null)
+                    {
+                        Ray ray = new Ray(View.transform.position, View.transform.forward);
+                        RaycastHit hit;
+                        if (Physics.Raycast(ray, out hit, 2.0f))
+                        {
+                            var cup = hit.collider.GetComponentInParent<P13CoffeeCup>();
+                            if (cup != null)
+                            {
+                                if (cup.Drink())
+                                {
+                                    ShowNotification("Tomaste un buen café", 3.0f);
+                                    coffeeTimerActive = true;
+                                    coffeeDrinkTimer = 0f;
+                                    coffeeHintShown = false;
+                                }
+                                interacted = true;
+                            }
+                        }
+                    }
+
+                    // 3. Interactuar con la puerta
+                    if (!interacted)
+                    {
+                        InteractDoor();
+                    }
                 }
             }
 
@@ -1314,6 +1420,13 @@ namespace Piso13.Realidad
                 return;
             }
 
+            // Si el jugador está dentro del casillero, mostrar prompt para salir
+            if (IsInLocker)
+            {
+                CurrentInteractionPrompt = "[E] Salir del casillero";
+                return;
+            }
+
             // Si la llamada está activa o el jugador congelado, no mostrar prompts
             if (IsPlayerMovementFrozen || IsPhoneCallActive)
             {
@@ -1343,6 +1456,7 @@ namespace Piso13.Realidad
                                 hit.collider.GetComponentInParent<P13ReportableProp>() == null &&
                                 hit.collider.GetComponentInParent<P13CoffeeCup>() == null &&
                                 hit.collider.GetComponentInParent<P13Anomaly>() == null &&
+                                hit.collider.GetComponentInParent<P13LockerHidingSpot>() == null &&
                                 hit.collider.GetComponentInParent<P13VintagePhone>() == null))
                 {
                     RaycastHit sHit;
@@ -1353,6 +1467,7 @@ namespace Piso13.Realidad
                             sHit.collider.GetComponentInParent<P13ReportableProp>() != null ||
                             sHit.collider.GetComponentInParent<P13CoffeeCup>() != null ||
                             sHit.collider.GetComponentInParent<P13Anomaly>() != null ||
+                            sHit.collider.GetComponentInParent<P13LockerHidingSpot>() != null ||
                             sHit.collider.GetComponentInParent<P13VintagePhone>() != null)
                         {
                             hit = sHit;
@@ -1363,6 +1478,12 @@ namespace Piso13.Realidad
 
                 if (hasHit && hit.collider != null)
                 {
+                    var locker = hit.collider.GetComponentInParent<P13LockerHidingSpot>();
+                    if (locker != null && locker.CanPlayerInteract(PlayerPosition, View.transform.forward))
+                    {
+                        CurrentInteractionPrompt = "[E] Esconderse en el casillero";
+                        return;
+                    }
                     var phone = hit.collider.GetComponentInParent<P13VintagePhone>();
                     if (phone != null)
                     {
@@ -1671,9 +1792,11 @@ namespace Piso13.Realidad
             View.transform.position = new Vector3(PlayerPosition.x, EyeHeight, PlayerPosition.z);
             View.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0);
 
+            bool hideHandAndLight = IsPhoneCallActive || IsInLocker || (P13LockerHidingSpot.CurrentOccupiedLocker != null && P13LockerHidingSpot.CurrentOccupiedLocker.IsTransitioning);
+
             if (hand)
             {
-                if (IsPhoneCallActive)
+                if (hideHandAndLight)
                 {
                     hand.gameObject.SetActive(false);
                 }
@@ -1692,7 +1815,7 @@ namespace Piso13.Realidad
                 }
             }
 
-            if (flashlight) flashlight.enabled = Flashlight && !IsPhoneCallActive;
+            if (flashlight) flashlight.enabled = Flashlight && !hideHandAndLight;
         }
 
         public void OnPhoneCallStarted()
