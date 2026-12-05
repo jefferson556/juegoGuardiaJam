@@ -155,3 +155,106 @@ No imponer nombres de hijos de los FBX ni mover arbitrariamente el nivel. Config
 
 ## Criterio de aceptación
 El nivel y su configuración espacial se editan sin entrar en Play ni cambiar constantes. Esas modificaciones se conservan y son usadas por el juego; el runtime únicamente administra estado/comportamiento y efectos temporales. Mantener las reglas, el aspecto inicial y las otras escenas, sin cambios de paquetes ni fuentes externas.
+
+---
+
+# Revisión actual: guardia que inicia patrullando
+**Alcance de la siguiente aprobación:** únicamente esta revisión del comportamiento del guardia. Las secciones anteriores conservan el contexto histórico de la migración; NO autorizan repetir la conversión ni reconstruir el nivel. La escena actual ya tiene bindings, geometría persistente y NavMesh. Esta revisión sustituye las restricciones históricas de «no NavMesh» y los valores antiguos de espera únicamente donde contradicen el estado verificado actual.
+
+# Project Overview
+- **Game Title:** Piso 13.
+- **High-Level Concept:** Terror en primera persona con vigilancia CCTV, anomalías y un guardia enemigo. Mejorar la legibilidad de su IA: empieza recorriendo su patrulla y solo cambia de objetivo por una causa reconocible, no por conocer gratuitamente la posición del protagonista.
+- **Players:** Un jugador contra IA.
+- **Inspiration / Reference Games:** No especificadas; conservar el diseño existente.
+- **Tone / Art Direction:** Terror nocturno; sin cambios de modelos, materiales o iluminación.
+- **Target Platform:** Windows 64.
+- **Screen Orientation / Resolution:** Mantener configuración de escritorio actual; esta tarea no cambia resolución.
+- **Render Pipeline:** URP, confirmado por tipo del asset activo `PC_RPAsset`.
+- **Versiones verificadas:** Unity 6000.5.5f1, AI Navigation 2.0.14, Test Framework 1.7.0.
+
+## Alternativas y decisión pendiente
+1. **Patrulla y detección natural — propuesta recomendada:** Patrol → Investigating por estímulos → Hunting por visión confirmada → búsqueda de última posición → Patrol. Los reportes provocan investigación, no seguimiento exacto continuo. Mayor ajuste de IA, pero dinámicas de sigilo legibles y tensión justa (MDA).
+2. **Patrulla inicial protegida:** Ventana configurable que obliga a completar parte del recorrido antes de perseguir. Favorece aprendizaje y autonomía (SDT), pero resulta artificial si ignora a un jugador visible.
+3. **Corrección mínima:** Reparar temporizadores, referencias y resets conservando caza por reportes. Menor riesgo de cambiar dificultad, pero conserva fuentes de persecución que parecen omniscientes.
+
+El selector de preferencias falló técnicamente; no se ha recibido elección. Se somete la opción 1 a aprobación mediante este documento. No imponer una vuelta completa de inmunidad ni cambiar silenciosamente las reglas sobrenaturales de Sueño bajo.
+
+# Game Mechanics
+## Core Gameplay Loop
+- Mantener aparición tras cerrar la advertencia y pausa inicial configurada actualmente en 1,5 s, pero hacerla efectiva.
+- Durante la pausa: sin desplazamiento, sin captura ni adquisición de objetivos. Al terminar, seleccionar un punto de patrulla válido. No introducir una inmunidad adicional una vez iniciado el recorrido.
+- Patrulla secuencial por puntos explícitos, con esperas reales de 0,6–1,2 s al llegar y sin dependencia de la ubicación del jugador.
+- Visión: confirmar alcance, cono, oclusión y confianza antes de perseguir. Mantener respuesta cercana peligrosa una vez habilitada la IA; no basta con tener asignada `PlayerCamera`.
+- Ruidos/reportes: investigar una posición instantánea conocida, no actualizarla desde el jugador oculto o fuera de vista. Conservar ralentización por reporte correcto y aceleración por falso reporte.
+- Pérdida de visión: ir a última posición conocida, buscar durante tiempo acotado y retomar patrulla. Un escondite no debe revelar automáticamente una entrada que el guardia nunca observó.
+- Conservar la excepción existente: Sueño >= 50 sin percepción extrasensorial; Sueño entre 0 y 50 con estimaciones progresivas; Sueño 0 con caza exacta. Verificar que esos modos no aparezcan por estado residual al iniciar/reintentar.
+- Conservar puerta, captura, teléfono y retirada pacífica final, adaptando sus pausas al backend de movimiento real.
+
+## Controls and Input Methods
+Sin cambios de controles. Backend reportado: New Input System; confirmar en Project Settings antes de cualquier cambio de entrada, si llegase a necesitarse. No añadir controles para depuración.
+
+# UI
+Sin cambios en HUD, menús ni textos del jugador. Depuración mediante Inspector y gizmos de Scene View existentes, con registros opcionales y sin spam por frame:
+```text
+Guardia / diagnóstico
+  Estado: Patrolling
+  Motivo de transición: Inicio / Visión / Ruido / Reporte / Sueño
+  Objetivo actual: Punto2
+  Inicio restante: 0 s | Espera en punto: 0,8 s
+  Navegación: NavMesh | Ruta: Completa
+```
+No crear una pantalla nueva; exponer solo datos útiles para verificar el arreglo.
+
+# Key Asset & Context
+## Hallazgos actuales verificados
+- Escena activa `Assets/Piso13/Scenes/Piso13 Realidad.unity`, sin cambios pendientes al inspeccionarla; revisión estática/editorial, no reproducción de la sesión reportada.
+- `P13RealidadSceneBindings` enlaza Game, enemigo, cámara, spawns y nodos de patrulla. `RealidadEnemy` está inactivo inicialmente, como corresponde al flujo de advertencia.
+- Campo `Agent` serializado vacío, pero existe `NavMeshAgent` en `MonsterGuard_Root`; el código lo resuelve en `SetupCharacter`. No tratar el campo vacío como prueba de ausencia de agente.
+- Un NavMeshSurface activo en `NavMeshManager`, tipo 0, RenderMeshes, Collect All, todas las capas; datos `Assets/Piso13/Scenes/Piso13 Realidad/NavMesh-NavMeshManager.asset`, 154 triángulos al inspeccionar. Un agente tipo 0, radio 0,35 y altura 2,1; bake Humanoid radio 0,5 y altura 2. Una discrepancia que debe evaluarse, no cambiar globalmente sin necesidad.
+- Un NavMeshObstacle activo con carving en `Cube (3)`; no se detectaron links ni modifiers en el inventario. No añadirlos por defecto.
+- `PatrolWaypoints` vacío en Inspector. `AutoDetectPatrolPoints()` toma hijos de `Zona_Almacen_Patrol` incluso si ya hay puntos asignados: puede sobrescribir configuración explícita.
+- Spawn enemigo `(6.8, 0.8, 6.2)`. Puntos actuales: Punto1 `(-0.05, 0.72, 6.19)`, Punto2 `(4.69, 0.25, 5.84)`, Punto3 `(5.50, 0.72, 0.48)`. El primer tramo es largo; los tres se proyectan al NavMesh en editor, pero eso NO prueba conectividad ni que pertenezcan a la zona prevista.
+- `SpawnEnemy()` llama a `StartHunting(1.5f)`, que pone State=Patrolling e IsHunting=true y asigna ruta inmediatamente. `decisionTimer` solo se descuenta al llegar; no bloquea movimiento ni percepción durante esos 1,5 s. Las esperas posteriores tampoco detienen explícitamente el agente antes del cálculo de velocidad.
+- `OnAnomalyReported()` y `OnFalseReport()` llaman a `TriggerHuntOnReport()` con la posición del jugador; este fuerza Hunting sin exigir visión ni comprobar activación inicial.
+- `Tick()` evalúa captura antes de descartar Dormant; con NavMesh actualiza Position/Yaw después de percepción. Debe comprobarse la sincronización y la diferencia entre altura de pies del agente y posición lógica del jugador.
+- `Pause()` pausa animación/audio pero no detiene NavMeshAgent. Durante la llamada Game deja de ejecutar Tick, lo cual por sí solo no detiene un agente nativo.
+- Reset no restaura de forma completa índice de waypoint, esperas, caché de visión, throttling de ruta e `isStopped`. Puede producir comportamiento distinto tras reintentos.
+- `P13EnemyPerception` no entrega posiciones con Sueño >= 50; no hay evidencia de que la cámara como referencia sea por sí sola la causa.
+- Dependencias de escena y escenas consumidoras consultadas con AssetDatabase; la escena Realidad consume el script enemigo. Completar consumidores de scripts/prefabs y rutas por búsqueda antes de editar. No se afirma una causa única sin instrumentar las transiciones reales.
+
+## Archivos a modificar o verificar
+- `Assets/Piso13/Scripts/Realidad/P13RealidadEnemy.cs`: inicio, estados, reset, espera, objetivos de investigación, visión y sincronización de navegación.
+- `Assets/Piso13/Scripts/Realidad/P13RealidadGame.cs`: spawn, llamada, pausa/reintento, reportes y activación.
+- `Assets/Piso13/Scenes/Piso13 Realidad.unity`: referencias explícitas de Agent y puntos de patrulla; mantener geometría y spawns editados.
+- `P13EnemyPerception.cs`: añadir reset explícito solo si su reutilización deja timers/estimaciones residuales; mantener umbrales de Sueño.
+- `P13EnemyNavigator.cs` y `P13RealidadNavigation.cs`: revisar contrato de ruta/reached/clear para el backend legado; modificar solo si las pruebas requieren corregir pausa o llegada.
+- `P13RealidadSceneBindings.cs` y `P13RealidadSpatialAuthoring.cs`: reutilizar nodos existentes; cambios solo si hace falta validación de fuente de patrulla.
+- Tests en `Assets/Piso13/Tests/Editor/` y PlayMode según assemblies reales; nombres definitivos durante implementación.
+- NavMesh asset existente: solo rebake si las pruebas de conectividad evidencian datos desactualizados. Sin editar paquetes, clips ni modelos originales.
+
+# Implementation Steps
+1. **Reproducir y registrar causa.** Consultar dependencias de cada asset afectado, consumidores y consola; observar desde advertencia hasta primer cambio de objetivo, registrando estado, motivo, Sueño, visión, ruido, reporte, objetivo y backend. Comprobar rutas completas desde spawn a cada waypoint, obstáculos, alturas y spawns. **Dependencias:** ninguna. No cambiar sensibilidades sin identificar el disparador.
+2. **Normalizar inicialización/reset.** En Enemy, preparar inicio de patrulla explícito; conservar wrapper de `StartHunting` si hay consumidores y actualizar los dos usos conocidos en Game. Separar habilitación de IA de estado Hunting sin cambiar a ciegas `IsHunting`, usado como interruptor global. Resetear memoria, eventos, confianza, timers, cachés, índice de punto y navegación; distinguir preparación inactiva de colocación en NavMesh al aparecer. Comprobar resultado de Warp con filtro del tipo/áreas y radios acotados; no mover a otra sala silenciosamente. **Dependencias:** paso 1.
+3. **Resolver patrulla determinista.** En Enemy y escena, dar prioridad a referencias explícitas; búsqueda por nombre solo como compatibilidad cuando falten. No generar puntos de respaldo duplicados en cada sesión. Configurar orden inicial desde un punto cercano válido; conservar posiciones salvo que sean inválidas o el recorrido no corresponda a la zona y se revise explícitamente. No confundir índices de los tres waypoints con IDs del grafo de diez nodos. **Dependencias:** pasos 1–2.
+4. **Hacer efectivas las pausas.** Temporizador de inicio independiente, control `isStopped` de NavMesh y bloqueo de movimiento legado. Espera al llegar antes de elegir/enviar siguiente destino. Detener agente durante modal, llamada, pausa, Dormant y captura según su flujo, y reanudar solo cuando corresponda; evitar que un reset lo deje parado permanentemente. **Dependencias:** pasos 2–3.
+5. **Centralizar transiciones y percepción.** Sincronizar Position/Yaw desde el Transform del agente antes de evaluar distancia/visión; resolver altura de ojos sin mezclar pies y torso. Guardar motivo de transición y origen del objetivo. Gates de activación antes de visión/captura/eventos. Reportes generan Investigating hacia un snapshot; Hunting por visión confirmada o excepción sobrenatural explícita. Mantener memoria sin leer posición actual fuera de visión, incluidos escondites. Ajustar confianza solo si el diagnóstico lo justifica. **Dependencias:** pasos 1–4.
+6. **Cerrar búsqueda y fallos de ruta.** Validar pathPending, pathStatus, distancia finita y objetivo alcanzado realmente; ruta parcial/inválida no equivale a llegada. Tras búsqueda acotada, limpiar memoria y volver a patrulla. Ante waypoint inválido, saltarlo con aviso acotado; si no existe ninguno válido, idle seguro y diagnóstico, nunca usar jugador como destino de respaldo. Acotar reintentos/repath. Preservar AtDoor, Retreating y retirada pacífica con `RouteTo` del backend activo. **Dependencias:** pasos 3–5.
+7. **Integrar y verificar regresiones.** Game aplica mismo arranque al aparecer, tras llamada y al reintentar, respetando advertencia. Añadir tests, conectar Inspector y documentar los puntos de patrulla. Rebake únicamente si se demuestra necesario, sin alterar geometría ni agentes globales por defecto. **Dependencias:** pasos 2–6.
+
+# Verification & Testing
+- Con Sueño 100, protagonista quieto y fuera de visión, sin reportes ni ruidos: cerrar advertencia, esperar exactamente la pausa inicial sin desplazamiento/captura y comprobar al menos dos tramos de patrulla sin destino derivado de PlayerCamera/PlayerPosition.
+- Misma configuración inicial y distinto lugar del jugador oculto: mismo primer waypoint. No garantiza ignorar al jugador realmente visible después de la pausa.
+- Llegada a cada punto: detención real durante 0,6–1,2 s; animación idle coherente; índice avanza una sola vez.
+- Visión detrás de pared, puerta cerrada, fuera de cono y casillero: no Hunting por visión. A la vista y en rango: persecución tras confirmación. Captura solo durante gameplay habilitado, con oclusión/proximidad correctas.
+- Ruido aislado: investigar snapshot; mover jugador fuera de vista no desplaza objetivo. Reporte correcto/incorrecto: investigar y conservar respectivos multiplicadores, sin caza instantánea gratuita.
+- Perder visión y ocultarse sin ser observado: no revelar nueva ubicación ni entrada desconocida; finalizar búsqueda y retomar patrulla.
+- Sueño 50, 49 y 0: conservar respectivamente ausencia de pings, estimaciones y seguimiento sobrenatural. Reintento restaura Sueño y percepción sin cachés anteriores.
+- Agent nativo parado durante pausa, modal, llamada y captura; no basta con que Tick se omita. Al reanudar vuelve a moverse sin duplicar arranque.
+- Tres reintentos desde persecución/captura: mismos spawn, primer punto y espera; sin rutas residuales ni fuentes/puntos duplicados.
+- Waypoints nulos, array vacío, índice fuera de rango, punto fuera de NavMesh, isla desconectada, ruta parcial y todos los puntos inválidos: sin excepción ni búsqueda del jugador como fallback.
+- Tests EditMode de transiciones/reset/selección de objetivos y PlayMode de pausa/agente/arranque según infraestructura. Cubrir backend legado si otras rutas todavía lo usan, sin reemplazarlo innecesariamente.
+- Revisar altura visual y captura cara a cara; puerta bloquea navegación/visión coherentemente; retirada final pacífica alcanza objetivo usando el backend activo.
+- Consola sin nuevos errores y prueba de humo del flujo hacia Realidad. Build Windows con perfil real solo después de tests, sin cambiar listado global de escenas.
+
+## Criterio de aceptación de esta revisión
+El guardia aparece en su spawn configurado, respeta la pausa inicial y comienza su patrullaje. Cambia hacia el protagonista solo por visión confirmada, investiga posiciones puntuales por estímulos y recupera patrulla al perder el rastro, salvo las excepciones sobrenaturales de Sueño ya existentes. Las referencias, esperas, pausas y reinicios son reproducibles. No reconstruir la escena ni ejecutar cambios hasta aprobar esta revisión.

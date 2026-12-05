@@ -516,7 +516,8 @@ namespace Piso13.Realidad
 
         public void AlertNoise(Vector3 noisePos, float intensity = 1f)
         {
-            if (Game != null && Game.IsPhoneCallActive) return;
+            if (Game != null && (Game.IsPhoneCallActive || Game.IsInLocker)) return;
+            if (P13HidingSpot.IsPlayerHidden) return;
             if (!IsHunting || State == RealidadEnemyState.AtDoor) return;
 
             float dist = Vector3.Distance(Position, noisePos);
@@ -672,6 +673,13 @@ namespace Piso13.Realidad
         {
             if (Game == null) return false;
 
+            // Si el jugador está escondido en un casillero o zona de escondite, no hay línea de visión
+            if (P13HidingSpot.IsPlayerHidden || Game.IsInLocker)
+            {
+                _cachedLineOfSight = false;
+                return false;
+            }
+
             // Retornar valor en caché si no ha pasado el intervalo mínimo
             if (clock - _lastSightCheckTime < SightCheckInterval)
             {
@@ -766,7 +774,7 @@ namespace Piso13.Realidad
             bool clearSight = HasLineOfSightToPlayer();
 
             // Captura por proximidad física (contacto directo)
-            if (!DisableProximityCapture && distance < 1.6f && clearSight && !P13HidingSpot.IsPlayerHidden)
+            if (!DisableProximityCapture && distance < 1.6f && clearSight && !P13HidingSpot.IsPlayerHidden && (Game == null || !Game.IsInLocker))
             {
                 if (Game != null && Game.Phase == P13RealidadGame.GamePhase.Playing)
                 {
@@ -827,7 +835,7 @@ namespace Piso13.Realidad
             float visionAngleCos = Mathf.Cos((isCrouched ? 50f : 60f) * Mathf.Deg2Rad);
             bool inAngle = distance < 1.8f || Vector3.Dot(forward, flat.normalized) >= visionAngleCos;
 
-            SeesPlayer = distance < maxVisionDist && inAngle && clearSight && !P13HidingSpot.IsPlayerHidden;
+            SeesPlayer = distance < maxVisionDist && inAngle && clearSight && !P13HidingSpot.IsPlayerHidden && (Game == null || !Game.IsInLocker);
 
             if (SeesPlayer)
             {
@@ -1348,8 +1356,63 @@ namespace Piso13.Realidad
             return d < 6f ? (1f - d / 6f) * 0.7f : 0f;
         }
 
+        /// <summary>
+        /// Prepara y bloquea al enemigo en posición de captura cara a cara con el jugador a distancia de agarre (0.85m).
+        /// </summary>
+        public void PrepareForCapture(Vector3 playerPos, float playerEyeHeight)
+        {
+            // Detener y pausar el agente de navegación para control directo de cinemática
+            if (Agent != null && Agent.isOnNavMesh)
+            {
+                Agent.isStopped = true;
+                Agent.ResetPath();
+            }
+
+            // Calcular posición a 0.85m exactos frente al jugador
+            Vector3 toEnemy = Position - playerPos;
+            toEnemy.y = 0f;
+            if (toEnemy.sqrMagnitude < 0.01f)
+            {
+                toEnemy = Quaternion.Euler(0, Yaw, 0) * Vector3.back;
+            }
+            Vector3 grabPos = playerPos + toEnemy.normalized * 0.85f;
+
+            Position = grabPos;
+            Vector3 facePlayer = (playerPos - Position);
+            facePlayer.y = 0f;
+            if (facePlayer.sqrMagnitude > 0.001f)
+            {
+                Yaw = Mathf.Atan2(facePlayer.x, facePlayer.z) * Mathf.Rad2Deg;
+            }
+
+            if (Agent != null && Agent.isOnNavMesh)
+            {
+                Agent.Warp(grabPos);
+            }
+
+            if (Root != null)
+            {
+                Root.position = grabPos;
+                Root.rotation = Quaternion.Euler(0, Yaw, 0);
+            }
+
+            State = RealidadEnemyState.Hunting;
+            Speed = 0f;
+            PlayAnimation("grab", 1.2f, false);
+        }
+
         public void Publish()
         {
+            if (Game != null && Game.Phase == P13RealidadGame.GamePhase.Capture)
+            {
+                if (Root != null)
+                {
+                    Root.position = Position;
+                    Root.rotation = Quaternion.Euler(0, Yaw, 0);
+                }
+                return;
+            }
+
             if (Agent != null && Agent.isOnNavMesh)
             {
                 if (Root != null)

@@ -803,26 +803,74 @@ namespace Piso13.Realidad
                         Enemy.Publish();
                     }
 
-                    Enemy.PlayAnimation(captureTime < 0.8f ? "alert" : captureTime < 1.6f ? "grab" : captureTime < 2.8f ? "lift" : "kill", 1f, false);
+                    // 0.0s a 0.5s: Grab (estira los brazos y engancha)
+                    // 0.5s a 2.4s: Lift (levanta al jugador en vilo hacia su rostro)
+                    // 2.4s a 3.4s: Kill (golpe mortal / remate)
+                    string captureAnim = captureTime < 0.5f ? "grab" : captureTime < 2.4f ? "lift" : "kill";
+                    float animSpeed = captureAnim == "lift" ? 0.95f : 1.0f;
+                    Enemy.PlayAnimation(captureAnim, animSpeed, false);
                 }
 
-                // Cámara enfocando el rostro del monstruo y levantándose del suelo
+                // Cámara (perspectiva en primera persona del jugador siendo alzado):
+                // 1) 0.0s - 0.5s (Grab): sacudida brusca al ser atrapado por el cuello / hombros
+                // 2) 0.5s - 2.4s (Lift): la cámara SE LEVANTA 1.45m en vilo, enfocando de cerca al rostro del enemigo
+                // 3) 2.4s - 3.4s (Kill): la cámara cae desplomada al suelo
                 if (View != null)
                 {
-                    var eye = new Vector3(PlayerPosition.x, EyeHeight, PlayerPosition.z);
-                    var target = (Enemy != null ? Enemy.Position : PlayerPosition + Vector3.forward) + Vector3.up * 1.15f;
-                    View.transform.position = eye + Vector3.up * (0.48f * Mathf.SmoothStep(0f, 1f, (captureTime - 1.6f) / 1.2f));
-                    View.transform.rotation = Quaternion.LookRotation(target - View.transform.position);
+                    Vector3 baseEye = new Vector3(PlayerPosition.x, EyeHeight, PlayerPosition.z);
+                    Vector3 monsterHead = (Enemy != null ? Enemy.Position : PlayerPosition + Vector3.forward) + Vector3.up * 1.95f;
+                    Vector3 monsterChest = (Enemy != null ? Enemy.Position : PlayerPosition + Vector3.forward) + Vector3.up * 1.40f;
+
+                    // El levantamiento empieza en 0.5s y asciende con fuerza y realismo
+                    float liftProgress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((captureTime - 0.5f) / 1.5f));
+                    float liftOffset = liftProgress * 1.45f;
+
+                    // Bamboleo y forcejeo de las piernas suspendidas en el aire
+                    float struggleRoll = 0f;
+                    float strugglePitch = 0f;
+                    if (captureTime >= 0.5f && captureTime < 2.4f)
+                    {
+                        float struggleTime = captureTime - 0.5f;
+                        struggleRoll = Mathf.Sin(struggleTime * 14f) * 5.0f * liftProgress;
+                        strugglePitch = Mathf.Cos(struggleTime * 9f) * 3.5f * liftProgress;
+                    }
+                    else if (captureTime < 0.5f)
+                    {
+                        // Sacudida de agarre súbito
+                        strugglePitch = Mathf.Sin(captureTime * 40f) * 4.0f;
+                        struggleRoll = Mathf.Cos(captureTime * 35f) * 3.0f;
+                    }
+
+                    // Caída al suelo tras el golpe mortal (kill) a partir de los 2.4s
+                    if (captureTime >= 2.4f)
+                    {
+                        float fallT = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((captureTime - 2.4f) / 0.45f));
+                        liftOffset = Mathf.Lerp(1.45f, -0.95f, fallT); // Cae desplomado cerca del piso
+                        struggleRoll = Mathf.Lerp(struggleRoll, 25f, fallT); // Cabeza de lado en el suelo
+                    }
+
+                    Vector3 currentCameraPos = baseEye + Vector3.up * liftOffset;
+                    View.transform.position = currentCameraPos;
+
+                    // Mirar al rostro del monstruo mientras es alzado desde la perspectiva del jugador
+                    Vector3 lookTarget = captureTime < 2.4f ? monsterHead : (monsterChest + Vector3.down * 0.5f);
+                    Vector3 lookDir = (lookTarget - currentCameraPos).normalized;
+                    if (lookDir.sqrMagnitude > 0.001f)
+                    {
+                        Quaternion lookRot = Quaternion.LookRotation(lookDir);
+                        View.transform.rotation = lookRot * Quaternion.Euler(strugglePitch, 0f, struggleRoll);
+                    }
                 }
 
-                // Sonido de impacto mortal a los 2.8s
-                if (captureTime >= 2.8f && captureTime - dt < 2.8f)
+                // Sonido de impacto mortal a los 2.4s
+                if (captureTime >= 2.4f && captureTime - dt < 2.4f)
                 {
                     if (Audio != null) Audio.Spatial("impact", Enemy != null ? Enemy.Position : PlayerPosition, 1f);
+                    DoorShake = 0.45f;
                 }
 
                 // Final de la secuencia de captura: pasar a pantalla de fin de turno
-                if (captureTime >= 3.6f)
+                if (captureTime >= 3.4f)
                 {
                     Phase = GamePhase.Lost;
                     if (Audio != null) Audio.SetGameplay(false);
@@ -1777,6 +1825,14 @@ namespace Piso13.Realidad
         {
             if (View == null) return;
 
+            // Durante la fase de captura, la posición y rotación de la cámara las controla
+            // exclusivamente la cinemática de captura (levantamiento en vilo hacia el enemigo).
+            if (Phase == GamePhase.Capture)
+            {
+                if (hand) hand.gameObject.SetActive(false);
+                return;
+            }
+
             if (CCTV && Data != null && Data.cameras != null && CameraIndex < Data.cameras.Length)
             {
                 var cam = Data.cameras[CameraIndex];
@@ -2078,9 +2134,29 @@ namespace Piso13.Realidad
         public void TriggerCapture()
         {
             if (Phase != GamePhase.Playing) return;
+
+            // Si el jugador está escondido en un casillero, forzar la ruptura y extracción antes de capturar
+            if (IsInLocker)
+            {
+                var locker = P13LockerHidingSpot.CurrentOccupiedLocker ?? FindAnyObjectByType<P13LockerHidingSpot>();
+                if (locker != null && !locker.IsBreaching)
+                {
+                    locker.ForceBreach(this, Enemy);
+                    return;
+                }
+            }
+
             Phase = GamePhase.Capture;
             CCTV = false;
             captureTime = 0f;
+            IsPlayerMovementFrozen = true;
+
+            // Preparar y posicionar al enemigo a 0.85m exactos frente al jugador
+            if (Enemy != null)
+            {
+                Enemy.PrepareForCapture(PlayerPosition, EyeHeight);
+            }
+
             if (Audio != null) Audio.Player(0.016f, 0f, false, false, false);
             CursorLock(false);
         }

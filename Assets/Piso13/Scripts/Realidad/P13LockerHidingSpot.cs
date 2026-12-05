@@ -58,6 +58,7 @@ namespace Piso13.Realidad
 
         public bool IsOccupied { get; private set; }
         public bool IsTransitioning { get; private set; }
+        public bool IsBreaching { get; private set; }
 
         public static P13LockerHidingSpot CurrentOccupiedLocker { get; private set; }
 
@@ -246,7 +247,7 @@ namespace Piso13.Realidad
         /// </summary>
         public void ToggleLocker(P13RealidadGame game)
         {
-            if (IsTransitioning || game == null) return;
+            if (IsTransitioning || IsBreaching || game == null) return;
 
             if (IsOccupied)
             {
@@ -255,6 +256,111 @@ namespace Piso13.Realidad
             else
             {
                 activeRoutine = StartCoroutine(EnterRoutine(game));
+            }
+        }
+
+        /// <summary>
+        /// Ruptura forzada del casillero cuando la barra de realidad llega a 0.
+        /// El enemigo aparece inmediatamente frente a la puerta, revienta la puerta de golpe,
+        /// arrastra al jugador hacia afuera y comienza la secuencia de muerte.
+        /// </summary>
+        public void ForceBreach(P13RealidadGame game, P13RealidadEnemy enemy)
+        {
+            if (activeRoutine != null)
+            {
+                StopCoroutine(activeRoutine);
+            }
+            activeRoutine = StartCoroutine(ForceBreachRoutine(game, enemy));
+        }
+
+        private IEnumerator ForceBreachRoutine(P13RealidadGame game, P13RealidadEnemy enemy)
+        {
+            IsBreaching = true;
+            IsTransitioning = true;
+            IsOccupied = false;
+            CurrentOccupiedLocker = null;
+
+            // 1. Posicionar al enemigo justo frente a la puerta del casillero mirando hacia el jugador adentro
+            Vector3 doorFrontPos = outsidePoint != null ? outsidePoint.position : (transform.position + transform.forward * 1.0f);
+            float enemyYaw = transform.eulerAngles.y + 180f; // Mirando hacia adentro del casillero
+
+            if (enemy != null)
+            {
+                enemy.Position = doorFrontPos;
+                enemy.Yaw = enemyYaw;
+                if (enemy.Agent != null && enemy.Agent.isOnNavMesh)
+                {
+                    enemy.Agent.Warp(doorFrontPos);
+                    enemy.Agent.ResetPath();
+                }
+                enemy.State = RealidadEnemyState.Hunting;
+                enemy.Speed = 0f;
+                enemy.PlayAnimation("grab", 1.2f, false);
+                enemy.Publish();
+            }
+
+            // 2. Ruptura violenta de la puerta (estruendo metálico y apertura rápida en 0.16s)
+            if (audioSource != null)
+            {
+                audioSource.pitch = 0.85f;
+                if (openClip != null) audioSource.PlayOneShot(openClip, 1.0f);
+            }
+            if (game != null && game.Audio != null)
+            {
+                game.Audio.Spatial("impact", transform.position, 1.0f);
+                game.DoorShake = 0.35f;
+            }
+
+            var targetTransform = hingePivot != null ? hingePivot : doorTransform;
+            float breachDuration = 0.16f;
+            float elapsed = 0f;
+            Quaternion currentDoorRot = targetTransform != null ? targetTransform.localRotation : closedRotation;
+            while (elapsed < breachDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.Clamp01(elapsed / breachDuration);
+                if (targetTransform != null)
+                {
+                    targetTransform.localRotation = Quaternion.Slerp(currentDoorRot, openRotation, t);
+                }
+                yield return null;
+            }
+            if (targetTransform != null) targetTransform.localRotation = openRotation;
+
+            // 3. Arrastrar suavemente al jugador hacia afuera de cara al monstruo
+            Vector3 startPos = game != null ? game.PlayerPosition : transform.position;
+            Vector3 ejectPos = outsidePoint != null ? outsidePoint.position : (transform.position + transform.forward * 0.85f);
+            float startYaw = game != null ? game.Yaw : transform.eulerAngles.y;
+            float faceMonsterYaw = transform.eulerAngles.y;
+
+            float dragDuration = 0.35f;
+            elapsed = 0f;
+            while (elapsed < dragDuration)
+            {
+                elapsed += Time.deltaTime;
+                float t = Mathf.SmoothStep(0f, 1f, elapsed / dragDuration);
+                if (game != null)
+                {
+                    game.PlayerPosition = Vector3.Lerp(startPos, ejectPos, t);
+                    game.Yaw = Mathf.LerpAngle(startYaw, faceMonsterYaw, t);
+                }
+                yield return null;
+            }
+
+            if (game != null)
+            {
+                game.PlayerPosition = ejectPos;
+                game.Yaw = faceMonsterYaw;
+                game.SetLockerHidden(false);
+            }
+
+            IsBreaching = false;
+            IsTransitioning = false;
+
+            // 4. Continuar con la captura y animación de muerte
+            if (game != null)
+            {
+                game.TriggerCapture();
             }
         }
 
