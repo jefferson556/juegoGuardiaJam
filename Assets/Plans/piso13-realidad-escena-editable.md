@@ -258,3 +258,176 @@ No crear una pantalla nueva; exponer solo datos útiles para verificar el arregl
 
 ## Criterio de aceptación de esta revisión
 El guardia aparece en su spawn configurado, respeta la pausa inicial y comienza su patrullaje. Cambia hacia el protagonista solo por visión confirmada, investiga posiciones puntuales por estímulos y recupera patrulla al perder el rastro, salvo las excepciones sobrenaturales de Sueño ya existentes. Las referencias, esperas, pausas y reinicios son reproducibles. No reconstruir la escena ni ejecutar cambios hasta aprobar esta revisión.
+
+---
+
+# Revisión actual: puzzle de luces de emergencia y puerta falsa
+**Alcance de la siguiente aprobación:** exclusivamente el puzzle, su iluminación y la apertura de PuertaFalsa descritos a continuación. Las revisiones anteriores son contexto histórico: no repetir la conversión del nivel, modificar la IA del guardia ni reconstruir la escena. No se han editado assets de juego durante esta planificación.
+
+# Project Overview
+- **Game Title:** Piso 13.
+- **High-Level Concept:** Añadir un puzzle ambiental de cuatro botones de colores. Cada color representa un número editable; el jugador debe activar los números del 1 al 4 para habilitar un botón final que abre una puerta falsa con sonido.
+- **Players:** Un jugador; conservar la IA existente sin rediseñarla.
+- **Inspiration / Reference Games:** No especificadas; integrar en la experiencia actual.
+- **Tone / Art Direction:** Terror en primera persona; luces de emergencia de colores reconocibles, brillo localizado y sin iluminar excesivamente el pasillo.
+- **Target Platform:** Windows 64.
+- **Screen Orientation / Resolution:** Escritorio horizontal; valores predeterminados verificados 1152 × 720 y resolución nativa habilitada. No cambiar ajustes de pantalla.
+- **Render Pipeline:** URP 17.5.0, asset activo `Assets/Settings/PC_RPAsset.asset`, HDR habilitado; renderer `Assets/Settings/PC_Renderer.asset` en Deferred y PostProcessData asignado.
+- **Unity:** 6000.5.5f1.
+
+## Decisiones confirmadas por el usuario
+- Secuencia obligatoria y siempre numérica: **1 → 2 → 3 → 4**.
+- Editable en Inspector: **qué color representa cada número**, no el orden numérico.
+- Correspondencias iniciales: **Azul=1, Rojo=2, Amarillo=3, Verde=4**. Por tanto, inicialmente se pulsan Azul → Rojo → Amarillo → Verde.
+- Color incorrecto: reiniciar los cuatro pasos y apagar las luces e indicadores asociados.
+- `Cinco`: indicador de puzzle completo, no un quinto paso.
+- `PuertaFalsa`: apertura mediante giro alrededor de una bisagra.
+
+## Alternativas valoradas
+1. Activación independiente en cualquier orden: menor dificultad y respuesta inmediata, pero no cumple la secuencia solicitada.
+2. Secuencia fija numérica con tabla color–número editable: **seleccionada**. Desde MDA, la correspondencia es la mecánica, descubrirla y ordenar pulsaciones es la dinámica y completar el panel aporta claridad y tensión. Reiniciar sin penalización adicional mantiene un reto de competencia (SDT) sin introducir castigos ajenos al pedido.
+3. Arquitectura: controlador específico con referencias persistentes y adaptador pequeño al sistema de interacción existente, en lugar de reemplazar todo por un framework de puzzles. Menor impacto en teléfono, café, casilleros y puerta de oficina; exige pruebas de prioridad y consumo de interacción.
+
+# Game Mechanics
+## Core Gameplay Loop
+1. Mirar un botón de color cercano y utilizar la interacción existente.
+2. Resolver su número mediante la tabla serializada. Si coincide con el próximo paso, activar en conjunto:
+   - Emisión del elemento luminoso de la lámpara de emergencia correspondiente.
+   - Fuentes de luz reales en sus GameObjects de anclaje, del mismo color.
+   - Brillo y luz pequeña del botón de color pulsado.
+   - Emisión y luz pequeña del indicador numérico correspondiente en `PanelLucesPasillo`.
+3. Mantener activadas las señales de los pasos aceptados. Estado inicial: luces del puzzle e indicadores apagados, conservando texturas/materiales visibles.
+4. Si se pulsa un color cuyo número no es el siguiente, incluido un color ya aceptado durante la secuencia incompleta: apagar los cuatro grupos, apagar Cinco y volver a esperar el número 1. No reinterpretar automáticamente esa pulsación como comienzo de una nueva secuencia.
+5. Al aceptar el número 4, mantener encendidos los cuatro grupos y activar `Cinco` como señal de completado. Color inicial propuesto de Cinco: verde, editable y no dependiente de la tabla.
+6. No abrir automáticamente la puerta. El jugador debe mirar y pulsar `PanelLucesPasillo/BotonRojo_mesh`, utilizando el hijo GameObject preparado como anclaje.
+7. Antes de completar el puzzle, el botón final no mueve la puerta ni reproduce sonido de apertura; ofrecer mensaje de bloqueo mediante el HUD actual. Pulsarlo prematuramente no reinicia los avances, porque no es un botón de color.
+8. Después de completar el puzzle, las pulsaciones de color no reinician ni alteran el resultado. El botón final inicia una única apertura; pulsaciones adicionales durante/después de abrir no duplican sonido ni animación. La puerta queda abierta hasta reiniciar la sesión.
+
+Estado propuesto: `NextRequiredNumber` (1–4), `IsComplete`, `DoorOpening`, `DoorOpened`. Separar configuración serializada de estado de sesión. Funciones orientativas: `PressColor(PuzzleColor color)`, `TryOpenDoor()`, `ResetSession()`, `ValidateConfiguration()`.
+
+## Controls and Input Methods
+- Backend confirmado en PlayerSettings: `activeInputHandler=1`, New Input System.
+- Acción existente: `Turno0313.GameInput.Interact`, bindings E y botón sur del mando, con soporte de bindings personalizados.
+- No añadir otra tecla ni un segundo lector de pulsaciones en cada botón. Reutilizar la acción y el despacho central del juego. Si se incorpora recepción nueva de input, usar `InputAction.performed`, suscripción/desuscripción simétrica y entrega al despachador; no duplicar el procesamiento existente por frame ni migrar todos los controles.
+- Apuntar con la cámara, comprobar distancia editable y oclusión. Alcance inicial coherente con interacciones actuales, alrededor de 1,8–2 m, usando el mismo criterio para prompt y pulsación.
+- Una pulsación solo activa un objeto. El puzzle consume la interacción aunque el color sea incorrecto o el botón final esté bloqueado, evitando que se ejecute como fallback `InteractDoor()` de la puerta de oficina.
+- Bloquear interacción en CCTV, pausa, modal, llamada, captura, transición de casillero o jugador congelado; conservar prioridades especiales de teléfono/casillero existentes.
+
+# UI
+No crear Canvas, menús ni HUD nuevos. Reutilizar `CurrentInteractionPrompt` y `ShowNotification` de `P13RealidadGame`.
+
+```text
+Panel físico: conservar disposición espacial actual de Uno/Dos/Tres/Cuatro/Cinco.
+Uno–Cuatro: color correspondiente al número cuando el paso se acepta.
+Cinco: señal de completado.
+BotonRojo_mesh: confirma apertura después del cuarto paso.
+
+HUD existente al apuntar:
+[E] Pulsar botón azul
+[E] Abrir puerta falsa             (completo)
+Completa las cuatro luces primero  (botón final bloqueado)
+
+Inspector: P13EmergencyLightPuzzle
+  Tabla de correspondencias
+    Azul      Número: 1   Botón / Lámpara
+    Rojo      Número: 2   Botón / Lámpara
+    Amarillo  Número: 3   Botón / Lámpara
+    Verde     Número: 4   Botón / Lámpara
+  Indicadores: Uno / Dos / Tres / Cuatro
+  Indicador completo: Cinco / Color / Intensidad
+  Botón final / Puerta / Pivote bisagra
+  Ángulo abierto / Duración / Clip de apertura
+  Parámetros de luz y emisión por grupo
+  Estado runtime (solo lectura)
+  Validar configuración
+```
+Para cambiar la combinación se intercambian los números asignados a colores, manteniendo una permutación de 1 a 4. Rechazar números repetidos, fuera de rango o ausentes con diagnóstico claro; no corregirlos silenciosamente. Mostrar gizmos de alcance luminoso e interacción al seleccionar.
+
+# Key Asset & Context
+## Hallazgos verificados en la escena actual
+- Escena activa y guardada: `Assets/Piso13/Scenes/Piso13 Realidad.unity`, sin cambios pendientes al inspeccionarla.
+- Existen `luz_emergencia_amarilla`, `luz_emergencia_azul`, `luz_emergencia_roja`, `luz_emergencia_verde`. Todas son instancias de `Luz_Emergencia.fbx` con visual `group19_pSphere12` y dos GameObjects vacíos de anclaje por lámpara, algunos bajo el visual y otros directamente bajo la raíz.
+- Las raíces de esas lámparas están lejos del visual por offsets del modelo. **Utilizar las posiciones de los anclajes preparados**, no colocar luces en el origen de la raíz ni normalizar transforms del FBX.
+- Existen `boton_amarilla`, `boton_azul`, `boton_roja`, `boton_verde`, con hijo GameObject preparado. Los botones no tienen collider de interacción propio en el inventario revisado.
+- Existe otro `Boton_Puerta_Falsa` exactamente superpuesto con `boton_amarilla`. No conectarlo como quinto botón ni borrarlo automáticamente: diagnosticar su estado y evitar collider/visual duplicado al implementar, conservando el original salvo ajuste explícito necesario y revisado.
+- `PanelLucesPasillo` contiene `Base_mesh`, `BotonRojo_mesh`, `Uno`, `Dos`, `Tres`, `Cuatro`, `Cinco`. Tiene escala mundial no uniforme aproximada `(4.84, 4, 4)`.
+- `Tres/Sphere` es referencia de tamaño, con renderer y SphereCollider. Radio local del collider 0,5; escala mundial aproximada `(0.0484, 0.04, 0.04)`: referencia de radio máximo mundial aproximado **0,0242 m**, no 0,5 m. La esfera es ligeramente elipsoidal por la escala heredada.
+- No hay fuentes de luz del puzzle todavía. Iluminación existente: **23 Lights**, todas Realtime: 21 Point de habitaciones (9 activas con intensidad 0,38/range 8 y 12 inactivas con intensidad 0,32/range 7), una Point `LuzPuertaOficina` activa (0,65/range 8,5), una Spot `Linterna` activa (12/range 22, sombras Soft). Los Point no tienen sombras. Ninguna Directional detectada. Ambiente Flat, intensidad 1; no hay LightingSettings asignado. No se necesita bake para las luces conmutables solicitadas.
+- `PlayerCamera`: HDR habilitado, `renderPostProcessing=false`, volume mask Default. No Volume encontrado en la escena. Existe perfil predeterminado de pipeline, pero no modificarlo: se han visto entradas ajenas/test en ese asset.
+- Materiales del puzzle: URP/Lit, emisión negra y compartidos por instancias. Lámpara y botón son una sola malla/material; el panel comparte material entre base e indicadores. Evitar encender todo el objeto, toda la base o todas las instancias del mismo color accidentalmente.
+- `PuertaFalsa`: MeshRenderer y BoxCollider, instancia de FBX, posición aproximada `(-5.24, 1.62, 2.75)`, tamaño de bounds `(2.08, 4.30, 0.52)`, escala `(1,2,2)`. No se observó controlador ni bisagra; el pivote de giro deberá prepararse preservando su pose cerrada.
+- Clip real confirmado: `Assets/Piso13/Resources/Audio/P13_Door_Open.wav`, duración aproximada 1,15 s. `P13RealidadAudio.Spatial(string file, Vector3 pos, float gain=1, float pitch=1)` ya proporciona sonido 3D y ruteo a Effects.
+- `P13RealidadGame` usa interacción central y fallback de puerta de oficina. El movimiento actual del jugador resuelve colliders físicos; la IA usa NavMesh según la revisión anterior. No confundir PuertaFalsa con `World.OfficeDoor`/`DoorClosed`.
+- El reset llama a StopAllCoroutines de MonoBehaviours bajo WorldRoot y restaura snapshots de transforms. Integrar reset explícito del puzzle después de restauración y configurar pivote persistente antes de capturar snapshots.
+- `P13RealidadWorld` controla solo luces de `SceneBindings.Lights`. Mantener las luces nuevas fuera de esa lista para evitar sobrescrituras o presupuesto que las apague.
+
+## Dependencias e impacto
+Dependencias y dependientes consultados con `AssetDatabase.GetDependencies` y búsqueda de consumidores, porque no hay herramienta dedicada de dependencias expuesta en esta sesión.
+- Los materiales originales LuzEmergencia y Boton_Puerta_Falsa también se usan en `EscenarioPasillo.unity`: crear variantes del puzzle, no modificar originales.
+- El audio de apertura también se utiliza en `Turno_Piso13.unity` y `Greybox_Base.unity`: reutilizar sin editar clip/importación.
+- Game y SceneBindings son consumidos por Realidad y una escena `_Recovery`; cambios de integración deben ser opcionales cuando no exista puzzle. No editar la copia de recuperación.
+- Antes de editar cada asset existente, actualizar análisis de impacto y consumidores. No modificar paquetes, FBX, texturas originales, perfiles globales ni ajustes de otras escenas.
+
+## Archivos propuestos
+Crear bajo `Assets/Piso13/Scripts/Realidad/`:
+- `P13EmergencyLightPuzzle.cs`: tabla color–número, validación, secuencia, completado, reset y referencias a grupos/puerta.
+- `P13PuzzleButton.cs`: identidad de botón de color o final, collider/anclaje y entrada al controlador; sin input independiente.
+- `P13PuzzleLightGroup.cs`: renderers, fuentes Light, colores e intensidades de estados apagado/encendido; reutilizar para lámparas, botones e indicadores.
+- `P13FalseDoor.cs`: bisagra, pose cerrada, ángulo/duración editables, apertura única, pausa y reset.
+Crear bajo `Assets/Piso13/Editor/`:
+- `P13EmergencyLightPuzzleEditor.cs`: Inspector, validación y gizmos; herramienta de configuración explícita e idempotente con Undo si facilita conectar los objetos.
+- Pruebas de lógica/escena bajo carpeta Editor o Tests según infraestructura real, sin introducir assemblies que rompan referencias a Assembly-CSharp. Ya hay smoke tests de editor; no se verificó un assembly específico de NUnit para Piso13.
+Modificar mínimamente:
+- `P13RealidadGame.cs`: despacho/prioridad, prompts, pausa y reset del puzzle.
+- `P13RealidadSceneBindings.cs`: referencia opcional al puzzle y validación local cuando esté asignado.
+- `Piso13 Realidad.unity`: componentes, luces sobre anclajes existentes, colliders de interacción, referencias, pivote, Volume y postprocesado de cámara.
+Crear recursos locales:
+- `Assets/Piso13/Materials/Realidad/PuzzleLuces/`: variantes URP/Lit, conservando texturas y habilitando _EMISSION.
+- Máscaras de emisión locales cuando el visual incluya carcasa y difusor en una única malla, para limitar el brillo al elemento luminoso; inspeccionar UV/albedo antes de autoría. No emitir toda la carcasa por conveniencia.
+- `Assets/Piso13/Settings/P13EmergencyLightsVolumeProfile.asset`: perfil exclusivo con Bloom sutil; no duplicar el perfil global completo.
+- Pivote persistente `PuertaFalsa_Pivot`; nuevos anclajes solo donde no existan (por ejemplo Cinco), conservando posiciones mundiales.
+
+# Implementation Steps
+1. **Baseline y validación antes de editar.** Actualizar dependencias, cambios pendientes, consola, jerarquía completa, capas/colliders y referencias. Revisar acceso físico al botón final y hueco de puerta, paredes/bloqueos superpuestos y datos NavMesh. Capturar aspecto inicial y poses actuales. Determinar collider del duplicado amarillo y conservarlo fuera del puzzle. **Dependencias:** ninguna; aprobación de esta revisión obligatoria.
+2. **Implementar estado puro y configuración.** En P13EmergencyLightPuzzle y P13PuzzleButton, separar enum de color e índice numérico; validar permutación completa 1–4. Inicializar tabla Azul1/Rojo2/Amarillo3/Verde4. Implementar aceptación de paso, reinicio por error, completado y botón final; después de completar, ignorar botones de color. Añadir tests de lógica antes de conectar visuales. **Dependencias:** paso 1.
+3. **Preparar emisión y luces por grupo.** Crear variantes persistentes con keyword _EMISSION habilitada, conservar textura/color base y controlar _EmissionColor por renderer/grupo sin alterar sharedMaterials originales. Usar MaterialPropertyBlock compatible con el shader y preservar valores ajenos, o instancias runtime cacheadas y liberadas si fuera necesario; no llamar renderer.material repetidamente. Añadir Point Realtime en los dos anclajes de cada lámpara y uno por botón/indicador donde corresponda. Colores HDR editables y rangos/intensidades separados entre lámparas, botones e indicadores. Sin sombras por defecto para fuentes pequeñas; no tocar linterna/luces originales. **Dependencias:** pasos 1–2.
+4. **Aplicar referencia de tamaño e iluminación.** Respetar Tres/Sphere como referencia mundial, no copiar su escala local a otro parent. Registrar radio inicial aproximado 0,0242 m para gizmo de referencia y alcance inicial de indicadores; exponer Light.range en metros independientemente del tamaño del difusor. Un radio tan pequeño apenas iluminará superficies fuera del indicador: verificar visualmente y permitir ajuste manual, sin prometer que tamaño de esfera equivale a extensión de Bloom. Reutilizar los vacíos existentes de Uno/Dos/Cuatro y anclaje final; crear el de Cinco si falta. Excluir Sphere de iluminación del puzzle y de raycasts/colisión funcional mediante deshabilitar sus componentes de prueba conservando el GameObject de referencia, con Undo. **Dependencias:** paso 3.
+5. **Configurar Bloom local a la escena.** Crear Volume global en Default y perfil exclusivo con Bloom, tint blanco para preservar cada color; intensidad moderada, threshold inicial alrededor de 1 y scatter alrededor de 0,5–0,6 como puntos de partida. Habilitar overrides, guardar componentes como subassets reales y verificar persistencia. Habilitar postprocesado en PlayerCamera y confirmar volume mask/PostProcessData/HDR. No cambiar PC_RPAsset, PC_Renderer ni DefaultVolumeProfile por defecto; evaluar efecto sobre linterna y otros elementos brillantes. **Dependencias:** pasos 1 y 3–4.
+6. **Integrar interacción con el juego.** Añadir referencia opcional en SceneBindings y conexión en Game. Preparar colliders pequeños en zonas pulsables/anclajes, que no bloqueen el caminar, y capas compatibles con raycasts. Usar primer impacto visible y evitar SphereCast que alcance botón a través de paredes u otro botón. Conservar teléfono/casillero, aplicar gates y consumo único antes del fallback de oficina. Resolver prompts con mismo objetivo/distancia. Si se añade callback de acción, encolar/consumir una sola solicitud en el despachador y desuscribir al deshabilitar; no disparar a la vez desde callback y WasPressedThisFrame. **Dependencias:** pasos 2–4.
+7. **Implementar bisagra y apertura sonora.** Crear pivote persistente junto al borde de PuertaFalsa, conservar posición/rotación/escala mundial al reparentar y respetar instancia FBX. Exponer eje local de bisagra, ángulo firmado (propuesta inicial 90° hacia espacio libre) y duración (aproximadamente 1,15 s inicial, editable). Animar con tiempo de gameplay y pausar cuando la sesión se congele, no solo al cambiar timeScale. Reproducir P13_Door_Open una sola vez desde la posición de puerta utilizando P13RealidadAudio.Spatial y volumen Effects. Collider acompaña la hoja giratoria; comprobar hueco libre. No usar InteractDoor ni cambiar DoorClosed de oficina. **Dependencias:** pasos 1–2 y 6.
+8. **Coherencia de navegación y reset.** Integrar ResetSession después de restaurar transforms y detener corutinas. Restaurar pose cerrada, progreso, emisión, fuentes, Cinco y flags; evitar reinicio parcial con puerta a medio abrir. Mantener separación de luces respecto de SceneBindings.Lights. Si NavMesh incluye la puerta como obstáculo estático, ajustar únicamente su representación dinámica: carve/obstáculo apropiado y, si se demuestra necesario, rebake de la escena con el hueco base transitable y puerta dinámica. Un BoxCollider giratorio por sí solo no actualiza NavMesh. No retirar paredes del hueco ni alterar rutas globales sin necesidad verificada. **Dependencias:** pasos 3–7.
+9. **Pruebas y documentación de Inspector.** Ejecutar verificaciones, comparar visuales y corregir intensidad/rango sin lavar colores. Documentar cambio de correspondencia mediante intercambio de números, parámetros de cada grupo, referencia de Sphere y configuración de bisagra. Guardar/reabrir la escena y comprobar recursos. **Dependencias:** pasos 1–8.
+
+# Verification & Testing
+## Lógica y configuración
+- Inicialmente: todas las luces del puzzle apagadas, Cinco apagado, puerta cerrada.
+- Azul → Rojo → Amarillo → Verde: aceptar 1 → 2 → 3 → 4; cada paso enciende exactamente su lámpara, botón e indicador, conservando los anteriores.
+- Cambiar, por ejemplo, Azul=3 y Amarillo=1: exigir Amarillo → Rojo → Azul → Verde sin editar código; Uno muestra amarillo y Tres azul.
+- Color incorrecto en pasos 1, 2, 3 y 4: apagar todos los grupos, Cinco y volver al primer paso; no encender el incorrecto ni autoaceptarlo al reiniciar.
+- Repetir un color antes de completar: mismo reinicio. Pulsaciones de color después de completar: resultado preservado.
+- Tabla con números duplicados, 0/5, color duplicado, referencias nulas: diagnóstico útil, controlador seguro y sin abrir puerta.
+- Botón final antes de completar: no apertura/sonido ni pérdida de progreso. Al completar: Cinco enciende, pero puerta espera confirmación.
+- Botón final varias veces o mantenido: una apertura y un sonido, sin doble evento.
+
+## Interacción y visuales
+- E y mando/binding personalizado producen una sola acción; UI y acción coinciden en objetivo y alcance.
+- No interactuar atravesando paredes, desde CCTV, pausa, llamada, captura o casillero. Pulsar puzzle no cambia puerta de oficina.
+- Dos botones superpuestos junto al amarillo no producen doble render/hit ni quinto paso accidental; no se borran objetos sin revisión.
+- Cada lámpara ilumina desde sus anclajes, no desde la raíz desplazada. Colores independientes aunque los originales compartan material.
+- Solo difusores/botones/indicadores previstos brillan; carcasa/base no emiten por completo. No cambia EscenarioPasillo.
+- Indicadores pequeños no mezclan colores por rangos excesivos. Verificar radio mundial no uniforme de Sphere y que su collider de prueba no intercepta interacción.
+- Todos los grupos simultáneos permanecen iluminados y no son apagados por UpdateLights. Revisar coste de las luces adicionales superpuestas en Deferred; evitar sombras extra innecesarias.
+- Bloom visible en Game View, sin desaturación fuerte ni sobreexposición de linterna. Perfil persiste al salir de Play y reiniciar editor; cada override existe como subasset.
+
+## Puerta, pausa y reinicio
+- La puerta gira alrededor de un borde real, no su centro, sin saltar de posición ni deformarse por escala no uniforme.
+- Apertura con sonido 3D P13_Door_Open; verificar volumen Effects y mute existente.
+- Cerrada bloquea jugador; abierta permite paso real sin pared/bloqueo invisible. Collider de hoja acompaña el giro. IA respeta puerta dinámica si puede acceder a esa zona.
+- Pausar y llamada durante apertura: movimiento detenido; al reanudar continúa sin disparar segundo sonido. Reinicio durante apertura deja puerta cerrada y luces apagadas.
+- Reiniciar tres veces desde progreso parcial, completado y puerta abierta: misma configuración, sin fuentes/materiales/colliders duplicados ni suscripciones residuales.
+- Guardar, cerrar y reabrir: tabla, materiales, referencias, Lights, Volume y pivote conservados; Play no reconstruye el puzzle.
+- Consola sin nuevos errores/Missing Scripts. Probar café, teléfono, casilleros, reportes, puerta de oficina y transición de escena existentes.
+- Tests automatizados según infraestructura disponible: estado/permutaciones/reset en editor y pruebas de humo de interacción, luz y puerta en Play. Build Windows con perfil real solo tras pruebas, sin cambiar listado global de escenas ni instalar paquetes.
+
+## Criterio de aceptación de esta revisión
+La secuencia siempre sigue los números 1–4, con correspondencias de color editables en Inspector. Las lámparas, botones e indicadores brillan y producen luz del color correcto desde los anclajes preparados; un error reinicia los cuatro grupos. Cinco comunica completado. Solo entonces BotonRojo_mesh abre PuertaFalsa mediante bisagra y reproduce P13_Door_Open una vez. Persistencia, colisión, pausa y reset funcionan sin alterar otras escenas ni reconstruir el nivel. Implementación pendiente de aprobación.
