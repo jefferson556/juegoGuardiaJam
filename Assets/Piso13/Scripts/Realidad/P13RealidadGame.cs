@@ -297,6 +297,7 @@ namespace Piso13.Realidad
             AutoSetupLockers();
             headPhase = 0f; noiseDistance = 0f; cctvLook = Vector2.zero;
             Audio.ResetSession(); Time.timeScale = 1f; AudioListener.pause = false;
+            if (_sceneBindings.EmergencyPuzzle != null) _sceneBindings.EmergencyPuzzle.ResetSession();
             UpdateCameraView(0f);
             return true;
         }
@@ -984,6 +985,11 @@ namespace Piso13.Realidad
                 }
             }
 
+            if (_sceneBindings != null && _sceneBindings.EmergencyPuzzle != null)
+            {
+                _sceneBindings.EmergencyPuzzle.Tick(dt, this);
+            }
+
             // Detección de prompt interactivo / reporte
             UpdateInteractionPrompt();
 
@@ -1320,6 +1326,12 @@ namespace Piso13.Realidad
                         }
                     }
 
+                    // Puzzle: consumir una sola pulsación, incluso ante error o bloqueo.
+                    if (!interacted && _sceneBindings != null && _sceneBindings.EmergencyPuzzle != null)
+                    {
+                        interacted = _sceneBindings.EmergencyPuzzle.TryInteract(this);
+                    }
+
                     // 3. Interactuar con la puerta
                     if (!interacted)
                     {
@@ -1489,6 +1501,16 @@ namespace Piso13.Realidad
                 if (distToPhone <= VintagePhone.ProximityDistance + 0.25f)
                 {
                     CurrentInteractionPrompt = "Teléfono: Presiona [E] para contestar";
+                    return;
+                }
+            }
+
+            if (_sceneBindings != null && _sceneBindings.EmergencyPuzzle != null)
+            {
+                string puzzlePrompt = _sceneBindings.EmergencyPuzzle.GetPrompt(this);
+                if (puzzlePrompt != null)
+                {
+                    CurrentInteractionPrompt = puzzlePrompt;
                     return;
                 }
             }

@@ -28,6 +28,9 @@ namespace Piso13.Realidad
         [SerializeField] private P13CCTVStation _station;
         [SerializeField] private GameObject _bed, _sleepingGuard;
         [SerializeField] private Transform _endingTarget;
+        [Header("Puzzle de luces (opcional)")]
+        [SerializeField] private P13EmergencyLightPuzzle _emergencyPuzzle;
+        public P13EmergencyLightPuzzle EmergencyPuzzle => _emergencyPuzzle;
         private Snapshot[] _snapshots;
         private struct Snapshot { public Transform Transform; public Vector3 Position, Scale; public Quaternion Rotation; public bool Active; }
         public Transform WorldRoot => _worldRoot;

@@ -430,4 +430,134 @@ Crear recursos locales:
 - Tests automatizados según infraestructura disponible: estado/permutaciones/reset en editor y pruebas de humo de interacción, luz y puerta en Play. Build Windows con perfil real solo tras pruebas, sin cambiar listado global de escenas ni instalar paquetes.
 
 ## Criterio de aceptación de esta revisión
-La secuencia siempre sigue los números 1–4, con correspondencias de color editables en Inspector. Las lámparas, botones e indicadores brillan y producen luz del color correcto desde los anclajes preparados; un error reinicia los cuatro grupos. Cinco comunica completado. Solo entonces BotonRojo_mesh abre PuertaFalsa mediante bisagra y reproduce P13_Door_Open una vez. Persistencia, colisión, pausa y reset funcionan sin alterar otras escenas ni reconstruir el nivel. Implementación pendiente de aprobación.
+La secuencia siempre sigue los números 1–4, con correspondencias de color editables en Inspector. Las lámparas, botones e indicadores brillan y producen luz del color correcto desde los anclajes preparados; un error reinicia los cuatro grupos. Cinco comunica completado. Solo entonces BotonRojo_mesh abre PuertaFalsa mediante bisagra y reproduce P13_Door_Open una vez. Persistencia, colisión, pausa y reset funcionan sin alterar otras escenas ni reconstruir el nivel.
+
+**Implementación aplicada y verificada:** 392 comprobaciones editoriales y 428 comprobaciones en Play Mode; E real cercana acepta un paso, raycast lejano bloqueado, emisión y luces por color, error/reset, tabla editable, audio único, apertura con hueco físico libre, NavMesh PathComplete y tres reinicios. Capturas Game View muestran indicadores y lámparas iluminadas. Corregida la persistencia de _EMISSION mediante flag AnyEmissive requerido por URP; apagado por MaterialPropertyBlock. Guía: `Assets/Piso13/Editor/P13PuzzleLuces_uso.md`. No se realizó build Windows ni regresión exhaustiva de todas las anomalías/otras escenas.
+
+---
+
+# Revisión actual: visión justa, oído cercano y cacería por error de luces
+**Alcance de la siguiente aprobación:** únicamente esta revisión. Las secciones anteriores son contexto histórico, no instrucciones para repetir conversiones, reconstruir el puzzle o reemplazar la navegación. No se han modificado scripts ni escena durante esta investigación. Los hallazgos son de lectura e inspección de editor; la sesión problemática todavía no se ha reproducido en Play.
+
+**Ejecución diferida a petición del usuario:** conservar este plan para retomarlo más adelante. Guardarlo no autoriza implementar ni iniciar pruebas que cambien el proyecto. Cuando el usuario solicite retomarlo, leer esta revisión, actualizar el estado y las dependencias del proyecto y obtener aprobación antes de editar assets.
+
+# Project Overview
+- **Game Title:** Piso 13.
+- **High-Level Concept:** Terror en primera persona con anomalías, puzzle de luces y guardia enemigo. Hacer legible la separación entre visión, ruido y percepción sobrenatural; un error del puzzle provoca cacería y una aceleración breve, sin regalar seguimiento continuo fuera de visión.
+- **Players:** Un jugador contra IA.
+- **Inspiration / Reference Games:** Sin nuevas referencias; conservar el juego existente.
+- **Tone / Art Direction:** Terror nocturno; sin cambios visuales del nivel o iluminación.
+- **Target Platform:** Standalone Windows 64.
+- **Screen Orientation / Resolution:** Conservar escritorio horizontal y configuración existente; no cambiar PlayerSettings.
+- **Render Pipeline:** URP, PC_RPAsset; sin cambios de pipeline.
+- **Unity / navegación:** 6000.5.5f1 / AI Navigation 2.0.14, paquete confirmado instalado.
+
+## Decisiones confirmadas
+- Mantener visión, ruido y percepción por Realidad actuales, pero exigir estar **un 30 % más cerca para que un ruido sea recibido**: multiplicar los radios auditivos actuales por 0,70; no reducir el volumen de los sonidos.
+- La visión normal requiere cono frontal, alcance y ausencia de obstáculos. Eliminar la excepción visual de 360° cercana. No detectar visualmente de espaldas ni atravesando paredes.
+- Error de color: comenzar Hunting hacia un snapshot de la posición del jugador al fallar, incluso de espaldas o con paredes interpuestas. No seguir actualizando ese snapshot desde un jugador oculto.
+- Si ya lo ve al pulsar incorrectamente, mantener persecución visual actual, sin desviarse al punto del error.
+- Error: **+10 % de velocidad durante 5 segundos**, sin acumulación exponencial por varios errores.
+- Con rastreo exacto sobrenatural, ignorar la reacción de IA y la aceleración del error; el puzzle sí conserva su reinicio visual y lógico.
+- Elección final: **persecución en cero**. Eliminar derrota automática por agotamiento de Realidad; en 0 conservar rastreo exacto y el +50 % existente. La derrota requiere captura física válida del guardia. No adelantar el umbral exacto a 10 o 20.
+- Mantener estimaciones progresivas con Realidad entre 0 y 50. Estas pueden llevar al guardia a investigar sin visión: no confundirlas con un fallo del cono.
+
+## Alternativas consideradas
+- Solo visión: sigilo más predecible y autonomía (SDT), pero elimina mecanismos que el usuario desea conservar; descartada.
+- Visión + ruido reducido + Realidad existente: **seleccionada**. Conserva tensión (MDA) y hace más clara la causa de investigación, sin omnisciencia visual.
+- Error como investigación del botón: menor castigo, pero no cumple cacería inmediata; descartada.
+- Error con rastreo temporal: penalización más dura, pero menos oportunidades de escape; descartada en favor de snapshot y reacquisición visual.
+- Realidad 0 con captura automática: contradice jugar la cacería exacta; sustituida por persecución en cero por decisión del usuario.
+
+# Game Mechanics
+## Core Gameplay Loop
+1. Al aparecer después de la advertencia, respetar realmente la espera inicial actual de 1,5 s, sin movimiento, adquisición ni captura; después patrullar los puntos existentes.
+2. Visión: actualizar posición/orientación real antes de evaluar cono y obstrucciones; utilizar dirección frontal concordante con el rostro del modelo, no asumir que el forward visual importado y el del agente coinciden.
+3. Ruido: investigar una posición puntual solo dentro del radio reducido. Ejemplos con la fórmula actual `18 * intensidad`: pasos normales 6,30 → 4,41 m; carrera 13,50 → 9,45 m; puerta 10,80 → 7,56 m. Agachado conserva ausencia de alerta por pisadas. Los ruidos pueden oírse de espaldas; no implican `SeesPlayer=true` ni cacería visual.
+4. Fallar secuencia incompleta: reiniciar luces y pasos como ahora; solicitar alerta de error una vez desde interacción válida. La IA caza el punto del error si no tiene visión actual y no está en rastreo exacto. Aplicar factor 1,10 durante 5 s de gameplay.
+5. Con visión actual: seguir la posición visible; el error solo añade la aceleración. Con Realidad 0: rastreo exacto tiene prioridad absoluta y el error no modifica objetivo ni añade aceleración.
+6. Al perder visión: no conocer posiciones nuevas por escondite ni por lectura continua de PlayerPosition; conservar memoria observada, ir al último punto, buscar y volver a patrulla. Realidad y eventos explícitos conservan sus excepciones.
+7. Realidad 0: permanecer en Playing, con rastreo exacto y +50 % actual, hasta captura física u otro final legítimo. La captura no atraviesa paredes ni ocurre por estar en un piso diferente; no requiere cono frontal una vez que está cazando y alcanza distancia real de agarre.
+
+## Controls and Input Methods
+Sin añadir controles ni lectores de input. Backend actual New Input System; reutilizar `EmergencyPuzzle.TryInteract(game)` desde el despachador central. Mantener los gates de pausa, CCTV, modal, llamada, captura, casillero y movimiento congelado.
+
+# UI
+Sin Canvas ni pantallas nuevas. Conservar prompt y notificación del puzzle. Depuración opcional mediante Inspector/gizmos y registros de transición, no logs por frame:
+```text
+Guardia
+  Estado: Patrolling / Investigating / Hunting
+  Motivo: Visión / Ruido / Reporte / ErrorLuces / Realidad
+  Visión: cono / distancia / obstáculo bloqueante
+  Objetivo: punto observado o snapshot
+  Radio auditivo: base × 0,70
+  ErrorLuces: ×1,10 | restante: 5 s
+  Rastreo exacto: Realidad == 0
+```
+Documentar que llegar a 0 ya no produce derrota automática. No crear nuevos mensajes de alarma o sonidos sin necesidad solicitada.
+
+# Key Asset & Context
+## Hallazgos actuales verificados
+- Escena activa `Assets/Piso13/Scenes/Piso13 Realidad.unity`, guardada, sin cambios pendientes; consola consultada sin errores ni advertencias.
+- Referencias reales verificadas: Game.Enemy y SceneBindings.Enemy apuntan a RealidadEnemy; Root=MonsterGuard_Root, Visual=MonsterGuard, View=PlayerCamera, EmergencyPuzzle=PanelLucesPasillo. La serialización JSON del inspector de consulta muestra instanceID=0 para referencias de escena: NO usar esa representación como prueba de referencias ausentes.
+- NavMesh: un Surface activo NavMeshManager, tipo 0, RenderMeshes, Collect All, máscara todas las capas, datos `Assets/Piso13/Scenes/Piso13 Realidad/NavMesh-NavMeshManager 1.asset`. Un Agent en MonsterGuard_Root, tipo 0, radio 0,35, altura 2,1. Un Obstacle activo con carving en PuertaFalsa. Cero Links, Modifiers y ModifierVolumes. No se propone añadir ninguno por defecto.
+- Enemigo inactivo inicialmente. PatrolWaypoints serializado vacío; AutoDetectPatrolPoints busca Zona_Almacen_Patrol y puede sobrescribir referencias explícitas. Mantener fuente existente y corregir prioridad/reset sin crear duplicados.
+- `StartHunting(1.5f)` pone Patrolling, asigna destino inmediatamente y usa decisionTimer que solo baja al llegar: la pausa inicial no bloquea movimiento/percepción.
+- `Tick` calcula visión y captura antes de gate Dormant. Sincroniza Position/Yaw con Root al final, no al comienzo.
+- Cono actual 120° de pie / 100° agachado, pero `distance < 1.8f` evita totalmente comprobar dirección. Captura actual a <1,6 m sin exigir estado Hunting. Esto permite detección/captura trasera cercana.
+- Linterna encendida aumenta alcance a 18 m y permite Hunting con confianza 0,15; confianza crece a 4/s de pie: aproximadamente 0,0375 s, cuantizado por frames. Sin linterna umbral 0,35 equivale a 0,0875 s; <4 m es inmediato. No atribuir toda detección rápida a ausencia de raycast ni cambiar rangos/confianza arbitrariamente.
+- `HasLineOfSightToPlayer` ya combina World.Clear, raycast físico y NavMesh.Raycast. El raycast solo consulta primer hit: si es propio, descarta ese hit pero no continúa hacia una pared posterior. Caché de 0,08 s sin reset completo. NavMesh.Raycast prueba límites de navegación, no oclusión visual 3D.
+- Visual tiene compensación local de 180°; requiere verificar rostro frente a eje lógico en escena/Play antes de corregir orientación. No eliminar esa conversión a ciegas ni modificar FBX.
+- Muestra estática desde spawn hacia punto cercano al panel: raycast intercepta ParedNormal y PuertaFalsa, ambas Default. Hay colliders bloqueantes en esa muestra; no demuestra todas las posiciones del jugador ni reproduce el fallo.
+- Pisadas llaman AlertNoise con intensidades 0,35 al caminar y 0,75 al correr. AlertNoise recibe hasta `18 * intensidad`, sin oclusión sonora, y cambia a Investigating, no necesariamente Hunting.
+- Reportes correctos e incorrectos fuerzan Hunting mediante TriggerHuntOnReport independientemente de visión; conservar esos eventos como reglas explícitas, añadiendo gates de sesión para evitar estado residual.
+- Hunting usa `P13HidingSpot.LastKnownPosition` cuando el jugador se esconde: puede revelar una entrada no observada. Debe usar memoria adquirida válidamente, no ubicación global de escondite.
+- `P13EnemyPerception`: >=50 sin pings; 0<Realidad<50 estimaciones progresivas; 0 ubicación exacta continua y velocidad ×1,5.
+- `P13RealidadGame` líneas 950–963 resta 1 punto cada 2,5 s (más rápido con alarma final), y llama TriggerCapture al llegar a 0 antes del Tick del enemigo. Por eso la persecución exacta casi no puede jugarse.
+- `P13EmergencyLightPuzzle.PressColor` devuelve Reset por color incorrecto; TryInteract muestra notificación pero actualmente no llama a Enemy. ResetSession/ResetLightsAndSequence deben continuar sin generar alerta.
+- `Pause` del enemigo solo pausa audio/animación, no NavMeshAgent; reset no limpia índice, timers y cachés completamente.
+
+## Dependencias e impacto
+Consultadas dependencias/dependientes con AssetDatabase.GetDependencies y búsqueda de consumidores; no hay herramienta dedicada de dependencias expuesta en esta sesión. Enemy y Game son consumidos por escena Realidad y `Assets/_Recovery/0.unity`; puzzle por Realidad. No editar recuperación, paquetes, FBX, materiales o perfiles globales. Actualizar análisis antes de editar cada asset existente, incluyendo scripts de pruebas y consumidores por texto.
+
+## Archivos a modificar/verificar
+- `Assets/Piso13/Scripts/Realidad/P13RealidadEnemy.cs`: gates, cono/oclusión, sincronización, hearing scale, inicio, pausas/reset, memoria, alerta ErrorLuces y temporizador propio de velocidad.
+- `Assets/Piso13/Scripts/Realidad/P13RealidadGame.cs`: quitar solo captura automática por Realidad 0; integrar método de sesión para error del puzzle si es necesario, conservar controles y finales legítimos.
+- `Assets/Piso13/Scripts/Realidad/P13EmergencyLightPuzzle.cs`: en TryInteract, reaccionar una vez al resultado Reset y pasar snapshot; mantener estado puro PressColor y reset sin efectos de IA.
+- `Assets/Piso13/Scripts/Realidad/P13EnemyPerception.cs`: exponer consulta coherente del modo exacto y reset explícito si hace falta; conservar umbrales y fórmulas.
+- `Assets/Piso13/Scenes/Piso13 Realidad.unity`: configuración serializada local de parámetros, referencias de agente/visión/patrulla solo si requiere ajuste comprobado. No mover paredes, spawn o waypoints por defecto.
+- `P13RealidadWorld.cs`, `P13HidingSpot` y sistemas de casillero: inspeccionar consumidores/contratos, sin modificar salvo necesidad demostrada.
+- `Assets/Piso13/Editor/P13EmergencyLightPuzzleTests.cs`: extender tests existentes sin introducir dependencia NUnit en Assembly-CSharp. Añadir smoke tests específicos del guardia bajo Editor siguiendo infraestructura real.
+- `Assets/Piso13/Editor/P13PuzzleLuces_uso.md`: documentar error, boost, prioridad visual/sobrenatural y Realidad 0.
+- NavMesh asset: sin rebake salvo fallo de ruta demostrado. Conservar backend legado para consumidores que lo necesiten.
+
+# Implementation Steps
+1. **Baseline y reproducción.** Actualizar dependencias y leer contratos de casilleros, tests y flujo de captura/final. Registrar primer cambio de objetivo con Realidad 100, sin reportes, caminando/agachado y desde zona de PanelLucesPasillo. Identificar motivo real: visión, ruido, reporte o Realidad. Verificar que la orientación lógica corresponde al rostro, alturas correctas y rutas completas de patrulla. **Dependencias:** aprobación de esta revisión.
+2. **Gates, pausa y reset.** Enemy: sincronizar desde Agent.transform/Root antes de decisiones; bloquear IA/captura durante Dormant, espera inicial, pausa, llamada, captura y retirada pacífica. Hacer efectiva espera inicial actual de 1,5 s y detenciones de patrulla con isStopped; conservar el wrapper público StartHunting. Resetear índice, memoria, confianza, caché visual, rutas, timers y boost del puzzle; resolver Agent en raíz inactiva sin duplicación. No convertir ausencia de ruta en llegada válida. **Dependencias:** paso 1.
+3. **Corregir visión/oclusión y captura.** Enemy: cono frontal siempre para SeesPlayer, sin excepción <1,8 m; dirección editada/validada acorde al rostro. Mantener rangos y sensibilidad actuales como baseline, sin añadir inmunidad durante patrulla. Raycast 3D hacia muestras de cabeza/torso coherentes, ignorando jugador/enemigo sin saltarse obstáculos posteriores; usar colección no alloc con manejo seguro de saturación. Probar paredes físicas/puertas a altura real, no tratar NavMesh como autoridad de visión. Conservar proxies lógicos solo donde representen barreras reales, sin editar World.Clear globalmente. Invalidar caché por reset/cambio relevante; refrescar visión al manejar el error para no basarse solo en el frame anterior. Captura física exige IA habilitada, caza y proximidad 3D/altura y oclusión válidas; no girar hacia jugador antes de decidir si se detectó. **Dependencias:** pasos 1–2.
+4. **Reducir audición 30 %.** Enemy.AlertNoise: exponer multiplicador 0,70, aplicar al radio actual de cada intensidad, conservar snapshots y estado Investigating. No cambiar MaxHearingDistance de audio ni volumen de pasos. Conservar gates actuales para agachado/escondite/llamada. **Dependencias:** pasos 1–2.
+5. **Implementar reacción específica ErrorLuces.** Añadir método de Enemy con snapshot y motivo explícito, separado de OnFalseReport para no aplicar su +25 % ni cancelar ralentización por reporte. Prioridad: exacto en 0 → ignorar IA/boost; visión actual → conservar objetivo visible; sin visión → Hunting hacia snapshot. Guardar tiempo de estímulo para que lastSeen=-999 no transforme Hunting en Investigating el mismo frame; perseguir ese punto durante búsqueda acotada y reacquirir visualmente. Boost propio ×1,10 durante 5 s, refrescar a 5 s por nuevo fallo pero no acumular factor consigo mismo; combinar multiplicativamente con modificadores existentes sin borrarlos. En modo exacto, no aplicar boost del puzzle, aunque quedase tiempo de una penalización anterior. Tick solo con tiempo de gameplay. **Dependencias:** pasos 2–4.
+6. **Integrar error y memoria válida.** Puzzle.TryInteract llama una sola vez a la reacción tras Reset y conserva notificación/reset de luces. No alertar por ResetSession, configuración inválida, color correcto, botón final bloqueado ni colores ignorados tras completar. Game puede actuar como mediador opcional si facilita gates/refresco de percepción. Corregir lectura global de entrada de escondite: usar última posición vista o estímulo admitido, nunca actualizar desde jugador oculto; no bloquear la excepción de Realidad 0. **Dependencias:** pasos 3 y 5.
+7. **Habilitar cacería jugable en cero.** Game: retirar la llamada a TriggerCapture únicamente del agotamiento de barra, conservar clamp a 0, progresión/final/teléfono y otras capturas legítimas. Perception mantiene exacto ×1,5; gates de casillero y pausa siguen funcionando. Confirmar que interacción válida con Realidad 0 reinicia puzzle pero no altera objetivo/boost. No permitir que errores o reportes saquen al enemigo del modo exacto. **Dependencias:** pasos 2–6.
+8. **Tests, ajuste local y documentación.** Extender tests y smoke tests reales, verificar inspector y persistencia; modificar escena solo para ajustes necesarios comprobados. Guardar/reabrir y probar tres reinicios. No rebake salvo rutas desactualizadas demostradas, ni cambios de paquetes. **Dependencias:** pasos 1–7.
+
+# Verification & Testing
+- Realidad 100, sin ruido/reportes y jugador oculto tras pared: espera inicial real de 1,5 s, luego al menos dos tramos de patrulla; sin Hunting gratuito.
+- Jugador detrás, a 1,7 m y a otras distancias cercanas seguras: SeesPlayer=false sin estímulo; no captura por mero radio trasero estando en patrulla. Al entrar al cono frontal y rango con visión libre: respuesta actual coherente.
+- ParedNormal, PuertaFalsa cerrada, puerta de oficina cerrada, casilleros y varias posiciones alrededor de PanelLucesPasillo: no visión a través de barreras. Puerta abierta/hueco real: percepción visible correcta. Verificar hits propios antes de paredes y buffer saturado.
+- Giro del guardia/modelo y salto de caché: el cono corresponde al rostro y no conserva visión falsa tras girarse u ocultarse. Verificar alturas, agachado y distinto piso.
+- Caminar a 4,40 m vs 4,42 m y correr a 9,44 m vs 9,46 m, con Realidad 100 y fuera del cono: recepción de ruido acorde a radios reducidos y comportamiento Investigating, con tolerancia numérica adecuada. El ruido no cambia SeesPlayer.
+- Error en pasos 1, 2, 3 y 4: reset del puzzle; Hunting hacia snapshot incluso con pared o de espaldas; boost 1,10 por 5 s. Mover jugador oculto después no mueve objetivo. Repetir fallo refresca duración sin multiplicar sucesivamente 1,10.
+- Ya visible y persiguiendo: error no provoca giro/desvío hacia snapshot antiguo; continúa posición visual y recibe boost. Visión adquirida durante caza por error pasa a seguimiento visual sin reiniciar IA.
+- Primer error después de spawn con lastSeen=-999: no degradar a investigación en el mismo Tick. Pérdida de visión posterior: búsqueda acotada y retorno a patrulla, sin conocer entrada de escondite no observada.
+- Correcto, completado, color ignorado, botón final bloqueado, ResetSession y validación inválida: sin alerta ni boost. Una pulsación consumida una sola vez, sin interacción de puerta de oficina.
+- Realidad 50 y 49: conservar respectivos sin-ping y estimación progresiva. Cerca de cero pero >0: mantener progresión existente, no convertir estimación en rastreo exacto continuo.
+- Paso natural de Realidad 1 a 0, incluida alarma final: permanece Playing sin derrota automática y empieza rastreo exacto ×1,5; no depende de distancia o cono para conocer objetivo. En 0, error reinicia luces pero no modifica IA ni añade boost.
+- Boost previo al llegar a 0: no aporta velocidad extra en modo exacto. Captura exacta requiere alcance físico y pared/altura validada; persecución sigue ruta NavMesh sin atravesar barreras.
+- Pausa/llamada/modal durante boost o persecución: Agent detenido y timer congelado; reanudar coherentemente. Tres reinicios borran objetivos, índice/cachés y penalización, restauran Realidad 100 y primer recorrido.
+- Mantener ralentización de reporte correcto y aceleración de falso reporte con sus valores actuales; error del puzzle no los cancela ni sustituye. Retirada final pacífica no se reactiva por errores.
+- Regresiones: teléfono final, captura cinematográfica, café, reportes, casilleros, puerta falsa y oficina; ninguna otra llamada legítima a TriggerCapture eliminada. Consola sin nuevos errores.
+- Tests editoriales y PlayMode/smoke tests según infraestructura real; no instalar paquetes ni romper Assembly-CSharp. Build Windows opcional después de pruebas con perfil real, sin cambiar Build Settings globalmente.
+
+## Criterio de aceptación
+El guardia patrulla al inicio y solo tiene visión normal dentro del cono frontal con oclusión correcta. Recibe ruido a un radio un 30 % menor y conserva Realidad sobrenatural. Un error del puzzle provoca caza del punto del fallo y +10 % durante 5 s, salvo visión actual (mantiene seguimiento) o rastreo exacto (ignora penalización). Realidad 0 ya no derrota automáticamente: permite jugar la cacería exacta existente hasta captura física. Sin reconstrucción de escena, cambios de modelos/luces o modificaciones de otras escenas.
