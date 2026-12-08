@@ -35,10 +35,15 @@ Selecciona **PuertaFalsa → P13FalseDoor**: ángulo firmado, eje y duración ed
 El pivote es **PuertaFalsa_Pivot**; no modificar la pose cerrada desde Play.
 NavMesh usa el recurso independiente NavMesh-PuzzleDynamic.asset; el recurso anterior compartido con Recovery no fue sobrescrito.
 
+## Reacción del guardia ante errores y Realidad en cero
+- **Error de color en el puzzle (`ErrorLuces`)**: equivocarse de botón de color durante la partida (no al acertar, ni al pulsar prematuramente `BotonRojo_mesh`, ni al reiniciar sesión) reinicia las luces y alerta al guardia con un **+10 % de velocidad durante 5 segundos** (`PuzzleErrorBoostMultiplier = 1.10`, sin apilarse si vuelves a fallar ni cancelar la ralentización de reportes válidos).
+- **Prioridad de persecución**: si el guardia no te está viendo, corre en modo cacería (`Hunting`) hacia la posición exacta donde cometiste el fallo (snapshot puntual, sin rastrear hacia dónde huyas o te escondas después). Si ya te estaba viendo directamente, mantiene la persecución visual activa con el +10 %.
+- **Visión frontal y oído cercano**: el guardia solo detecta visualmente dentro de su cono frontal con línea de visión 3D despejada (nunca de espaldas ni a través de paredes o puertas cerradas), y su radio para escuchar pisadas o puertas es un **30 % más cercano** (`hearingRadiusMultiplier = 0.70`, sin bajar el volumen de su audio).
+- **Barra de Realidad en 0 %**: llegar a `0` ya no provoca derrota instantánea; activa la persecución sobrenatural continua (`× 1.50` de velocidad y ubicación exacta permanente, ignorando desvíos o boosts adicionales del puzzle) hasta que logres escapar o te atrape por contacto físico.
+
 ## Verificación realizada
-- Editor: 392 comprobaciones de permutaciones, errores y referencias.
-- Play Mode: 428 comprobaciones incluyendo E real cercana, fuentes/colores/emisión HDR, intercambio de números, error/reset, completado, audio único, apertura, pausa/modal/congelación y tres reinicios.
+- Editor: 396 comprobaciones de permutaciones, errores, referencias de `SceneBindings` y parámetros de percepción/boost del guardia.
+- Play Mode: 482 comprobaciones del puzzle completo + batería `ValidateGuardAndPuzzleAIRuntime` verificando espera inicial efectiva de 1,5 s, cono frontal estricto sin detección trasera a `< 1,8 m`, oclusión física 3D multi-impacto (`PuertaFalsa` cerrada/abierta), umbrales auditivos `× 0,70` (caminar `4,41 m`, correr `9,45 m`, puerta `7,56 m`), cacería hacia snapshot + boost `+10 %` de 5 s sin apilamiento por error de luces, ausencia de fuga de escondites no observados, persecución jugable con `Realidad == 0`, congelación en pausa y tres reinicios consecutivos limpios.
 - Puerta abierta: ruta NavMesh PathComplete y hueco físico libre.
 - Raycast a 0,8 m aceptado, a 3 m rechazado.
-- Capturas Game View: indicadores y lámparas visibles iluminando con sus colores.
-- Sin errores de compilación/Consola al terminar. No se realizó build Windows ni prueba exhaustiva de todas las anomalías/otras escenas.
+- Sin errores de compilación/Consola al terminar. No se realizó build Windows ni prueba exhaustiva de otras escenas.

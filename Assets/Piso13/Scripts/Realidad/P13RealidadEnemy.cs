@@ -73,6 +73,18 @@ namespace Piso13.Realidad
         public float SpeedBoostTimer = 0f;
         public float SpeedBoostMultiplier = 1.25f;
 
+        [Header("Penalización por Error en Puzzle de Luces")]
+        public float PuzzleErrorBoostTimer = 0f;
+        public float PuzzleErrorBoostMultiplier = 1.10f;
+
+        [Header("Percepción Auditiva (IA)")]
+        [Tooltip("Multiplicador del radio de detección de ruidos del jugador (0.70 = 30% más cerca). No altera el volumen de AudioSources.")]
+        [Range(0.1f, 2f)]
+        public float hearingRadiusMultiplier = 0.70f;
+        [Tooltip("Factor de atenuación del radio auditivo cuando hay paredes sólidas entre el guardia y el ruido.")]
+        [Range(0.1f, 1f)]
+        public float wallNoiseAttenuation = 0.50f;
+
         [Header("Audio del Enemigo")]
         public AudioClip BreathingClip;
         public AudioClip FeetClip;
@@ -128,17 +140,44 @@ namespace Piso13.Realidad
         string currentAnimPlaying = "";
 
         float clock = 0f;
-        float decisionTimer = 5f;
+        float decisionTimer = 0f;
+        float startupDelayTimer = 0f;
         float doorTimer = 0f;
         float confidence = 0f;
         float lastSeen = -999f;
         float lastHeard = -999f;
+        float lastHuntStimulusTime = -999f;
+        const float StimulusHuntDuration = 10.0f;
         float investigateWaitTimer = 0f;
+        bool isPaused = false;
+        bool _warnedInvalidWaypoints = false;
+        int _patrolDirection = 1;
 
-        // Optimizaciones de rendimiento (Caché de visión e intervalos)
-        float _lastSightCheckTime = -999f;
+        public string LastTransitionReason { get; private set; } = "Init";
+        public Vector3? CurrentTargetPosition => memory;
+        [SerializeField] private string _targetSource = "None";
+        public string CurrentTargetSource => memory.HasValue ? _targetSource : "None";
+        public float StartupDelayRemaining => startupDelayTimer;
+        public bool IsPaused => isPaused;
+        public float LastCalculatedDesiredSpeed { get; private set; } = 0f;
+        [field: SerializeField] public Vector3 SightEye { get; private set; }
+        [field: SerializeField] public Vector3 SightHead { get; private set; }
+        [field: SerializeField] public Vector3 SightTorso { get; private set; }
+        [field: SerializeField] public bool SightHeadClear { get; private set; }
+        [field: SerializeField] public bool SightTorsoClear { get; private set; }
+        [field: SerializeField] public Collider SightBlocker { get; private set; }
+
+        // Último resultado diagnóstico; la oclusión se consulta fresca antes de adquirir memoria.
         bool _cachedLineOfSight = false;
-        const float SightCheckInterval = 0.08f; // 12 chequeos por segundo en vez de 60+, ahorrando 85% de CPU
+
+        void OnDrawGizmosSelected()
+        {
+            if (!Application.isPlaying) return;
+            Gizmos.color = SightHeadClear ? Color.green : Color.red;
+            Gizmos.DrawLine(SightEye, SightHead);
+            Gizmos.color = SightTorsoClear ? Color.green : Color.red;
+            Gizmos.DrawLine(SightEye, SightTorso);
+        }
 
         void Awake()
         {
@@ -148,13 +187,27 @@ namespace Piso13.Realidad
 
         public void AutoDetectPatrolPoints()
         {
+            if (PatrolWaypoints != null && PatrolWaypoints.Length > 0)
+            {
+                bool hasValidRef = false;
+                for (int i = 0; i < PatrolWaypoints.Length; i++)
+                {
+                    if (PatrolWaypoints[i] != null)
+                    {
+                        hasValidRef = true;
+                        break;
+                    }
+                }
+                if (hasValidRef) return;
+            }
+
             var zone = GameObject.Find("Zona_Almacen_Patrol");
             if (zone != null)
             {
                 var list = new List<Transform>();
                 foreach (Transform child in zone.transform)
                 {
-                    list.Add(child);
+                    if (child != null) list.Add(child);
                 }
                 if (list.Count > 0)
                 {
@@ -164,10 +217,25 @@ namespace Piso13.Realidad
                 }
             }
 
-            // Si por alguna razón no existe el GameObject o no tiene hijos, usar puntos de respaldo
+            // Si por alguna razón no existe el GameObject o no tiene hijos, reutilizar o crear puntos de respaldo
             if (PatrolWaypoints == null || PatrolWaypoints.Length == 0)
             {
-                var fallbackParent = new GameObject("Zona_Almacen_Patrol_Fallback");
+                var existingFallback = GameObject.Find("Zona_Almacen_Patrol_Fallback");
+                if (existingFallback != null && existingFallback.transform.childCount > 0)
+                {
+                    var list = new List<Transform>();
+                    foreach (Transform child in existingFallback.transform)
+                    {
+                        if (child != null) list.Add(child);
+                    }
+                    if (list.Count > 0)
+                    {
+                        PatrolWaypoints = list.ToArray();
+                        return;
+                    }
+                }
+
+                var fallbackParent = existingFallback != null ? existingFallback : new GameObject("Zona_Almacen_Patrol_Fallback");
                 var wp1 = new GameObject("Punto1_Safe").transform;
                 wp1.position = new Vector3(6.0f, 0.8f, 6.2f);
                 wp1.SetParent(fallbackParent.transform);
@@ -246,7 +314,7 @@ namespace Piso13.Realidad
             if (Agent == null)
             {
                 if (Root != null) Agent = Root.GetComponent<NavMeshAgent>();
-                if (Agent == null) Agent = GetComponentInChildren<NavMeshAgent>();
+                if (Agent == null) Agent = GetComponentInChildren<NavMeshAgent>(true);
             }
 
             if (Agent != null)
@@ -371,7 +439,13 @@ namespace Piso13.Realidad
             if (Agent == null)
             {
                 if (Root != null) Agent = Root.GetComponent<NavMeshAgent>();
-                if (Agent == null) Agent = GetComponentInChildren<NavMeshAgent>();
+                if (Agent == null) Agent = GetComponentInChildren<NavMeshAgent>(true);
+            }
+
+            if (Root != null)
+            {
+                Root.position = Position;
+                Root.rotation = Quaternion.Euler(0f, Yaw, 0f);
             }
 
             if (Agent != null && Agent.isActiveAndEnabled)
@@ -386,14 +460,29 @@ namespace Piso13.Realidad
                 {
                     Agent.Warp(Position);
                 }
+                if (Root != null)
+                {
+                    Root.rotation = Quaternion.Euler(0f, Yaw, 0f);
+                }
                 if (Agent.isOnNavMesh)
                 {
+                    Agent.isStopped = false;
+                    Agent.velocity = Vector3.zero;
                     Agent.ResetPath();
                 }
             }
 
             clock = 0f; confidence = 0f; Alert = 0f; Speed = 0f; SeesPlayer = false;
-            lastSeen = -999f; lastHeard = -999f; doorTimer = 0f; investigateWaitTimer = 0f;
+            lastSeen = -999f; lastHeard = -999f; lastHuntStimulusTime = -999f; doorTimer = 0f; investigateWaitTimer = 0f;
+            startupDelayTimer = 0f; decisionTimer = 0f; waypointWaitTimer = 0f; currentWaypointIndex = 0; _patrolDirection = 1;
+            _cachedLineOfSight = false;
+            SightEye = SightHead = SightTorso = Vector3.zero;
+            SightHeadClear = SightTorsoClear = false;
+            SightBlocker = null; _targetSource = "None";
+            _lastRouteTime = -999f; _lastRouteGoal = Vector3.zero;
+            isPaused = false; _warnedInvalidWaypoints = false;
+            LastTransitionReason = "Reset";
+            LastCalculatedDesiredSpeed = 0f;
             DisableProximityCapture = false; ClearMapEvent(); currentAnimPlaying = "";
             location = 8;
             destination = 8;
@@ -402,7 +491,9 @@ namespace Piso13.Realidad
             memory = null;
             SlowTimer = 0f;
             SpeedBoostTimer = 0f;
+            PuzzleErrorBoostTimer = 0f;
             walking = false;
+            if (perception != null) perception.Reset();
             if (breathingSource != null)
             {
                 breathingSource.volume = 0f;
@@ -449,16 +540,16 @@ namespace Piso13.Realidad
             var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
             DisableProximityCapture = true;
             IsHunting = false;
+            startupDelayTimer = 0f;
+            waypointWaitTimer = 0f;
             State = RealidadEnemyState.Retreating;
+            LastTransitionReason = "PeacefulRetreat";
             destination = 8; // Almacén
             memory = null;
             confidence = 0f;
             SeesPlayer = false;
             Alert = 0f;
-            if (navigator != null)
-            {
-                navigator.SetDestination(destinations[8], Position, true);
-            }
+            RouteTo(destinations[8], true);
             Debug.Log("[RealidadEnemy] Todas las anomalías completadas. Enemigo regresa en paz al Almacén.");
         }
 
@@ -471,22 +562,45 @@ namespace Piso13.Realidad
 
             IsHunting = true;
             State = RealidadEnemyState.Patrolling;
-            decisionTimer = delayBeforeMoving;
+            startupDelayTimer = Mathf.Max(0f, delayBeforeMoving);
+            waypointWaitTimer = 0f;
+            decisionTimer = 0f;
             memory = null;
             confidence = 0f;
             Alert = 0f;
             SeesPlayer = false;
             Speed = 0f;
+            walking = false;
+            LastTransitionReason = "StartHunting";
             PlayAnimation("idle");
-            if (Agent != null && Agent.isOnNavMesh)
+
+            if (Agent != null && Agent.isActiveAndEnabled)
             {
-                Agent.ResetPath();
+                if (!Agent.isOnNavMesh)
+                {
+                    NavMeshHit hit;
+                    if (NavMesh.SamplePosition(Position, out hit, 5.0f, NavMesh.AllAreas))
+                    {
+                        Agent.Warp(hit.position);
+                        Position = hit.position;
+                    }
+                    if (Root != null) Root.rotation = Quaternion.Euler(0f, Yaw, 0f);
+                }
+
+                if (Agent.isOnNavMesh)
+                {
+                    Agent.ResetPath();
+                    Agent.velocity = Vector3.zero;
+                    Agent.isStopped = startupDelayTimer > 0f || isPaused;
+                }
             }
             if (navigator != null) navigator.ClearPath();
 
-            // Asignar primer destino de inmediato
-            PickNextDestination();
-            Debug.Log($"[RealidadEnemy] Enemigo iniciado en estado Patrolling con espera de {delayBeforeMoving:F1}s.");
+            if (startupDelayTimer <= 0f)
+            {
+                PickNextDestination();
+            }
+            Debug.Log($"[RealidadEnemy] Enemigo iniciado en estado Patrolling con espera de {startupDelayTimer:F1}s.");
         }
 
         // =====================================================================
@@ -510,24 +624,46 @@ namespace Piso13.Realidad
                 State = RealidadEnemyState.Investigating;
                 investigateWaitTimer = 2.5f;
                 memory = eventPosition;
+                _targetSource = "MapEvent";
                 RouteTo(eventPosition);
             }
         }
 
         public void AlertNoise(Vector3 noisePos, float intensity = 1f)
         {
-            if (Game != null && (Game.IsPhoneCallActive || Game.IsInLocker)) return;
+            if (!gameObject.activeInHierarchy || isPaused || startupDelayTimer > 0f || DisableProximityCapture) return;
+            if (Game != null && (Game.ShowModal || Game.IsPhoneCallActive || Game.IsInLocker || Game.Phase != P13RealidadGame.GamePhase.Playing)) return;
             if (P13HidingSpot.IsPlayerHidden) return;
-            if (!IsHunting || State == RealidadEnemyState.AtDoor) return;
+            if (!IsHunting || State == RealidadEnemyState.Dormant || State == RealidadEnemyState.AtDoor || State == RealidadEnemyState.Retreating) return;
+            if ((Game != null && Game.Sleep <= 0f) || (perception != null && perception.IsExactTracking)) return;
+            if (!IsSameFloorAndHeight(noisePos)) return;
 
-            float dist = Vector3.Distance(Position, noisePos);
-            if (dist < 18f * intensity)
+            float flatDist = Vector2.Distance(new Vector2(Position.x, Position.z), new Vector2(noisePos.x, noisePos.z));
+            float maxRadius = 18f * intensity * hearingRadiusMultiplier;
+
+            // Atenuar ruidos detrás de paredes sólidas para no atravesar salas cerradas a alcance completo
+            float enemyFloorY = (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh) ? Position.y : (Position.y - 0.8f);
+            Vector3 earPos = new Vector3(Position.x, enemyFloorY + 1.45f, Position.z);
+            Vector3 soundPos = new Vector3(noisePos.x, (noisePos.y - 0.8f) + 1.0f, noisePos.z);
+            bool wallBlocked = (Game != null && Game.World != null && !Game.World.Clear(earPos, soundPos))
+                               || !IsPhysicalSegmentClear(earPos, soundPos);
+            if (wallBlocked)
+            {
+                maxRadius *= wallNoiseAttenuation;
+            }
+
+            if (flatDist < maxRadius)
             {
                 lastHeard = clock;
-                memory = noisePos;
+                if (!SeesPlayer)
+                {
+                    memory = noisePos;
+                    _targetSource = "Noise";
+                }
                 if (State != RealidadEnemyState.Hunting)
                 {
                     State = RealidadEnemyState.Investigating;
+                    LastTransitionReason = "Noise";
                     investigateWaitTimer = 2.0f;
                     RouteTo(noisePos);
                 }
@@ -560,10 +696,128 @@ namespace Piso13.Realidad
         {
             if (State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
             {
+                waypointWaitTimer = 0f;
                 State = RealidadEnemyState.Hunting;
                 memory = reportPosition;
-                RouteTo(reportPosition);
+                _targetSource = "Report";
+                lastHuntStimulusTime = clock;
+                LastTransitionReason = "ReportHunt";
+                RouteTo(reportPosition, true);
                 Debug.Log($"[RealidadEnemy] ¡Anomalía reportada en {reportPosition}! El enemigo inicia persecución.");
+            }
+        }
+
+        void ComputeVisionParameters(Vector3 flatToPlayer, float distance, out bool isCrouched, out bool flashlightTowardsEnemy, out float maxVisionDist, out float visionAngleCos)
+        {
+            isCrouched = Game != null && Game.Crouched;
+            flashlightTowardsEnemy = false;
+            if (Game != null && Game.Flashlight && !Game.CCTV && distance > 0.0001f)
+            {
+                Vector3 playerLook = Quaternion.Euler(0f, Game.Yaw, 0f) * Vector3.forward;
+                Vector3 playerToEnemy = -(flatToPlayer / distance);
+                // La linterna solo delata a mayor distancia cuando su haz apunta hacia la dirección del guardia
+                flashlightTowardsEnemy = Vector3.Dot(playerLook, playerToEnemy) >= 0.35f;
+            }
+
+            bool sameRoom = Game != null && P13RealidadRules.Room(Game.PlayerPosition) == P13RealidadRules.Room(Position);
+            if (isCrouched)
+            {
+                maxVisionDist = sameRoom
+                    ? (flashlightTowardsEnemy ? 8.0f : 5.5f)
+                    : (flashlightTowardsEnemy ? 5.8f : 4.2f);
+            }
+            else
+            {
+                // Misma sala: cubre la habitación completa (hasta 9.0m, o 11.5m alumbrando al guardia).
+                // Otra sala: alcance acotado a sala/pasillo contiguo (6.5m, o 7.8m alumbrando al guardia),
+                // evitando avistamientos diagonales de >8.5m cruzando tres habitaciones a través de la Oficina.
+                maxVisionDist = sameRoom
+                    ? (flashlightTowardsEnemy ? 11.5f : 9.0f)
+                    : (flashlightTowardsEnemy ? 7.8f : 6.5f);
+            }
+
+            visionAngleCos = Mathf.Cos((isCrouched ? 50f : 60f) * Mathf.Deg2Rad);
+        }
+
+        bool CheckCurrentlySeesPlayerImmediate()
+        {
+            if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh && Root != null)
+            {
+                Position = Root.position;
+                Yaw = Root.eulerAngles.y;
+            }
+            if (Game == null || P13HidingSpot.IsPlayerHidden || Game.IsInLocker) return false;
+
+            Vector3 flat = new Vector3(Game.PlayerPosition.x - Position.x, 0f, Game.PlayerPosition.z - Position.z);
+            float distance = flat.magnitude;
+            if (distance <= 0.0001f) return false;
+
+            Vector3 forward = Root != null ? new Vector3(Root.forward.x, 0f, Root.forward.z) : (Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward);
+            if (forward.sqrMagnitude > 0.0001f) forward.Normalize();
+            else forward = Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward;
+
+            bool isCrouched;
+            bool flashlightTowardsEnemy;
+            float maxVisionDist;
+            float visionAngleCos;
+            ComputeVisionParameters(flat, distance, out isCrouched, out flashlightTowardsEnemy, out maxVisionDist, out visionAngleCos);
+
+            if (distance >= maxVisionDist) return false;
+            if (Vector3.Dot(forward, flat / distance) < visionAngleCos) return false;
+
+            return HasLineOfSightToPlayer(true);
+        }
+
+        /// <summary>
+        /// Reacción dedicada ante un fallo de secuencia en el puzzle de luces de emergencia:
+        /// - Si Realidad == 0 (rastreo exacto sobrenatural), ignora el estímulo y el boost.
+        /// - Refresca el boost de +10% a 5.0s sin apilar multiplicadores ni cancelar SlowTimer.
+        /// - Si ya ve al jugador, prioriza la persecución visual activa.
+        /// - Si no lo ve, entra en Hunting hacia el snapshot de posición del jugador en el instante del fallo.
+        /// </summary>
+        public void OnPuzzleLightError(Vector3 playerSnapshotPos)
+        {
+            if (!gameObject.activeInHierarchy || isPaused || startupDelayTimer > 0f || DisableProximityCapture) return;
+            if (!IsHunting || State == RealidadEnemyState.Dormant) return;
+            if (Game != null && (Game.ShowModal || Game.IsPhoneCallActive || Game.Phase != P13RealidadGame.GamePhase.Playing)) return;
+
+            bool exactTracking = (Game != null && Game.Sleep <= 0f) || (perception != null && perception.IsExactTracking);
+            if (exactTracking)
+            {
+                return;
+            }
+
+            // Refrescar temporizador de +10% a 5.0s sin acumular multiplicadores ni cancelar SlowTimer
+            PuzzleErrorBoostTimer = 5.0f;
+
+            bool seesNow = CheckCurrentlySeesPlayerImmediate();
+            SeesPlayer = seesNow;
+            if (seesNow)
+            {
+                lastSeen = clock;
+                lastHuntStimulusTime = -999f;
+                Vector3 livePos = Game != null ? Game.PlayerPosition : playerSnapshotPos;
+                memory = livePos;
+                _targetSource = "Vision";
+                if (State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
+                {
+                    waypointWaitTimer = 0f;
+                    State = RealidadEnemyState.Hunting;
+                    LastTransitionReason = "Vision+ErrorLucesBoost";
+                    RouteTo(livePos, true);
+                }
+                return;
+            }
+
+            if (State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
+            {
+                waypointWaitTimer = 0f;
+                State = RealidadEnemyState.Hunting;
+                memory = playerSnapshotPos;
+                _targetSource = "ErrorLuces";
+                lastHuntStimulusTime = clock;
+                LastTransitionReason = "ErrorLuces";
+                RouteTo(playerSnapshotPos, true);
             }
         }
 
@@ -598,14 +852,83 @@ namespace Piso13.Realidad
 
             if (PatrolWaypoints != null && PatrolWaypoints.Length > 0)
             {
-                Transform wp = PatrolWaypoints[currentWaypointIndex];
-                currentWaypointIndex = (currentWaypointIndex + 1) % PatrolWaypoints.Length;
-                if (wp != null)
+                int count = PatrolWaypoints.Length;
+                for (int attempt = 0; attempt < count; attempt++)
                 {
-                    Debug.Log($"[RealidadEnemy] Patrullando hacia waypoint '{wp.name}' en {wp.position}");
-                    RouteTo(wp.position, true);
+                    int idx = (currentWaypointIndex + attempt) % count;
+                    Transform wp = PatrolWaypoints[idx];
+                    if (wp == null) continue;
+
+                    Vector3 targetPos = wp.position;
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                    {
+                        NavMeshHit hit;
+                        if (!NavMesh.SamplePosition(wp.position, out hit, 2.5f, NavMesh.AllAreas))
+                        {
+                            if (!_warnedInvalidWaypoints)
+                            {
+                                _warnedInvalidWaypoints = true;
+                                Debug.LogWarning($"[RealidadEnemy] Waypoint '{wp.name}' fuera del NavMesh; omitiendo puntos inválidos.");
+                            }
+                            continue;
+                        }
+
+                        var testPath = new NavMeshPath();
+                        if (!Agent.CalculatePath(hit.position, testPath) || testPath.status == NavMeshPathStatus.PathInvalid)
+                        {
+                            if (!_warnedInvalidWaypoints)
+                            {
+                                _warnedInvalidWaypoints = true;
+                                Debug.LogWarning($"[RealidadEnemy] Waypoint '{wp.name}' sin ruta válida en NavMesh; omitiendo.");
+                            }
+                            continue;
+                        }
+                        targetPos = hit.position;
+                    }
+
+                    if (count <= 1)
+                    {
+                        currentWaypointIndex = 0;
+                    }
+                    else if (count == 2)
+                    {
+                        currentWaypointIndex = (idx + 1) % 2;
+                    }
+                    else
+                    {
+                        // Patrullaje ida y vuelta (ej. Punto1 -> Punto2 -> Punto3 -> Punto2 -> Punto1)
+                        // para que el guardia no corte diagonalmente por la Oficina entre Punto3 y Punto1
+                        int nextIdx = idx + _patrolDirection;
+                        if (nextIdx >= count)
+                        {
+                            _patrolDirection = -1;
+                            nextIdx = count - 2;
+                        }
+                        else if (nextIdx < 0)
+                        {
+                            _patrolDirection = 1;
+                            nextIdx = 1;
+                        }
+                        currentWaypointIndex = nextIdx;
+                    }
+                    waypointWaitTimer = 0f;
+                    RouteTo(targetPos, true);
                     return;
                 }
+
+                // Si todos los waypoints configurados son inválidos, permanecer en espera segura sin ir hacia el jugador
+                if (!_warnedInvalidWaypoints)
+                {
+                    _warnedInvalidWaypoints = true;
+                    Debug.LogWarning("[RealidadEnemy] Ningún waypoint de patrulla tiene ruta válida en NavMesh. Espera segura activada.");
+                }
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    Agent.ResetPath();
+                    Agent.isStopped = true;
+                }
+                waypointWaitTimer = Mathf.Max(patrolWaitMin, 1.0f);
+                return;
             }
 
             var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
@@ -641,6 +964,11 @@ namespace Piso13.Realidad
         {
             if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
             {
+                if (!isPaused && startupDelayTimer <= 0f)
+                {
+                    Agent.isStopped = false;
+                }
+
                 // Throttling: evitar calcular ruta cada frame. Solo si la meta cambió > 0.5m o cada 0.35s
                 if (!force && (goal - _lastRouteGoal).sqrMagnitude < 0.25f && (clock - _lastRouteTime) < 0.35f)
                 {
@@ -669,7 +997,84 @@ namespace Piso13.Realidad
             }
         }
 
-        public bool HasLineOfSightToPlayer()
+        static readonly RaycastHit[] _sightHitBuffer = new RaycastHit[32];
+
+        bool IsSameFloorAndHeight(Vector3 worldPos)
+        {
+            bool enemyFloor12 = (Game != null && Game.World != null) ? Game.World.IsFloor12(Position) : (Position.x > 20f);
+            bool targetFloor12 = (Game != null && Game.World != null) ? Game.World.IsFloor12(worldPos) : (worldPos.x > 20f);
+            if (enemyFloor12 != targetFloor12) return false;
+            return Mathf.Abs(worldPos.y - Position.y) <= 2.2f;
+        }
+
+        static readonly Collider[] _sightOverlapBuffer = new Collider[32];
+
+        bool IsOwnSightCollider(Collider col)
+        {
+            if (col == null || col.isTrigger) return true;
+            Transform ht = col.transform;
+            if (ht == transform || ht.IsChildOf(transform)) return true;
+            if (Root != null && (ht == Root || ht.IsChildOf(Root))) return true;
+            // No ignorar una pared solo porque alguien le asignó el tag Player.
+            return Game != null && Game.View != null &&
+                (ht == Game.View.transform || ht.IsChildOf(Game.View.transform));
+        }
+
+        bool IsSightEndpointClear(Vector3 point)
+        {
+            int count = Physics.OverlapSphereNonAlloc(point, 0.001f, _sightOverlapBuffer, ~0, QueryTriggerInteraction.Ignore);
+            Collider[] overlaps = _sightOverlapBuffer;
+            if (count == overlaps.Length)
+            {
+                overlaps = Physics.OverlapSphere(point, 0.001f, ~0, QueryTriggerInteraction.Ignore);
+                count = overlaps.Length;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                var col = overlaps[i];
+                if (IsOwnSightCollider(col)) continue;
+                // Concave MeshCollider no admite ClosestPoint; sus caras se prueban con rayos en ambos sentidos.
+                var mesh = col as MeshCollider;
+                if (mesh != null && !mesh.convex) continue;
+                if ((col.ClosestPoint(point) - point).sqrMagnitude <= 0.00000001f)
+                {
+                    SightBlocker = col;
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        bool IsSightRayClear(Vector3 from, Vector3 direction, float distance)
+        {
+            int count = Physics.RaycastNonAlloc(from, direction, _sightHitBuffer, distance, ~0, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = _sightHitBuffer;
+            if (count == hits.Length)
+            {
+                hits = Physics.RaycastAll(from, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                if (IsOwnSightCollider(hits[i].collider)) continue;
+                SightBlocker = hits[i].collider;
+                return false;
+            }
+            return true;
+        }
+
+        bool IsPhysicalSegmentClear(Vector3 from, Vector3 to)
+        {
+            if (!IsSightEndpointClear(from) || !IsSightEndpointClear(to)) return false;
+            Vector3 delta = to - from;
+            float dist = delta.magnitude;
+            if (dist <= 0.00001f) return true;
+            Vector3 dir = delta / dist;
+            // Sin recortar 15 cm frente al jugador; rayos inversos cubren caras de mallas orientadas al otro lado.
+            return IsSightRayClear(from, dir, dist) && IsSightRayClear(to, -dir, dist);
+        }
+
+        public bool HasLineOfSightToPlayer(bool forceRefresh = false)
         {
             if (Game == null) return false;
 
@@ -680,59 +1085,38 @@ namespace Piso13.Realidad
                 return false;
             }
 
-            // Retornar valor en caché si no ha pasado el intervalo mínimo
-            if (clock - _lastSightCheckTime < SightCheckInterval)
+            if (!IsSameFloorAndHeight(Game.PlayerPosition))
             {
-                return _cachedLineOfSight;
+                _cachedLineOfSight = false;
+                return false;
             }
 
-            _lastSightCheckTime = clock;
+            // Siempre fresca: una puerta dinámica o el jugador pueden tapar el rayo sin avanzar clock.
+            // forceRefresh se conserva por compatibilidad con llamadas y pruebas existentes.
+            SightBlocker = null;
+            SightHeadClear = false;
+            SightTorsoClear = false;
 
-            Vector3 eye = Position + Vector3.up * 1.5f;
-            Vector3 targetHead = Game.PlayerPosition + Vector3.up * Mathf.Max(0.5f, Game.EyeHeight - 0.2f);
-            Vector3 targetTorso = Game.PlayerPosition + Vector3.up * 0.9f;
+            // EyeHeight es altura MUNDIAL en Game.UpdateCamera, incluso en CCTV.
+            // PlayerPosition.y es una coordenada lógica: no se suma a los ojos.
+            float enemyFloorY = Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh
+                ? Agent.transform.position.y : Position.y - 0.8f;
+            Vector3 eye = new Vector3(Position.x, enemyFloorY + 1.55f, Position.z);
+            Vector3 targetHead = new Vector3(Game.PlayerPosition.x, Mathf.Max(0.35f, Game.EyeHeight - 0.1f), Game.PlayerPosition.z);
+            Vector3 targetTorso = new Vector3(Game.PlayerPosition.x, Game.Crouched ? 0.55f : 0.95f, Game.PlayerPosition.z);
+            SightEye = eye;
+            SightHead = targetHead;
+            SightTorso = targetTorso;
 
-            // 1. Comprobación geométrica autorizada con los obstáculos de paredes del mundo (World.Clear)
-            if (Game.World != null)
-            {
-                bool clearHead = Game.World.Clear(eye, targetHead);
-                bool clearTorso = Game.World.Clear(eye, targetTorso);
-                if (!clearHead || !clearTorso)
-                {
-                    _cachedLineOfSight = false;
-                    return false;
-                }
-            }
+            bool physicalHeadClear = IsPhysicalSegmentClear(eye, targetHead);
+            bool physicalTorsoClear = IsPhysicalSegmentClear(eye, targetTorso);
+            bool headClear = physicalHeadClear && (Game.World == null || Game.World.Clear(eye, targetHead));
+            bool torsoClear = physicalTorsoClear && (Game.World == null || Game.World.Clear(eye, targetTorso));
+            SightHeadClear = headClear;
+            SightTorsoClear = torsoClear;
 
-            // 2. Raycast físico nativo contra colliders 3D (paredes, casilleros, puertas)
-            Vector3 delta = targetHead - eye;
-            float dist = delta.magnitude;
-            if (dist > 0.3f)
-            {
-                RaycastHit hit;
-                if (Physics.Raycast(eye, delta.normalized, out hit, dist - 0.2f, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    if (hit.transform != transform && !hit.transform.IsChildOf(transform) && (Root == null || (hit.transform != Root && !hit.transform.IsChildOf(Root))))
-                    {
-                        _cachedLineOfSight = false;
-                        return false;
-                    }
-                }
-            }
-
-            // 3. Comprobación complementaria con NavMesh para verificar si el corte del mapa bloquea la visión
-            if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
-            {
-                NavMeshHit navHit;
-                if (NavMesh.Raycast(Position, Game.PlayerPosition, out navHit, NavMesh.AllAreas))
-                {
-                    _cachedLineOfSight = false;
-                    return false;
-                }
-            }
-
-            _cachedLineOfSight = true;
-            return true;
+            _cachedLineOfSight = headClear || torsoClear;
+            return _cachedLineOfSight;
         }
 
         // =====================================================================
@@ -742,9 +1126,20 @@ namespace Piso13.Realidad
         public void Tick(float dt)
         {
             var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
-            clock += dt;
-            UpdateAudio(dt);
             walking = false; // se vuelve a marcar abajo si se mueve en este tick
+
+            // Gate duro: pausa, modal de advertencia, llamada activa o fase distinta de Playing
+            if (isPaused || (Game != null && (Game.ShowModal || Game.IsPhoneCallActive || Game.Phase != P13RealidadGame.GamePhase.Playing)))
+            {
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    Agent.isStopped = true;
+                    Agent.velocity = Vector3.zero;
+                }
+                Speed = 0f;
+                UpdateAudio(dt);
+                return;
+            }
 
             // Si el NavMeshAgent está activo pero no colocado en el NavMesh, posicionarlo
             if (Agent != null && Agent.isActiveAndEnabled && !Agent.isOnNavMesh)
@@ -753,8 +1148,67 @@ namespace Piso13.Realidad
                 if (NavMesh.SamplePosition(Position, out hit, 4.0f, NavMesh.AllAreas))
                 {
                     Agent.Warp(hit.position);
+                    Position = hit.position;
+                    if (Root != null) Root.rotation = Quaternion.Euler(0f, Yaw, 0f);
                 }
             }
+
+            // Sincronizar Position y Yaw reales desde Root ANTES de evaluar visión, distancia y captura
+            if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh && Root != null)
+            {
+                Position = Root.position;
+                Yaw = Root.eulerAngles.y;
+            }
+
+            // Espera inicial efectiva tras aparición (p. ej. 1.5s tras cerrar el modal de advertencia)
+            if (startupDelayTimer > 0f)
+            {
+                startupDelayTimer -= dt;
+                SeesPlayer = false;
+                Speed = 0f;
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    Agent.isStopped = true;
+                    Agent.velocity = Vector3.zero;
+                }
+                if (startupDelayTimer > 0f)
+                {
+                    PlayAnimation("idle");
+                    UpdateAudio(dt);
+                    Publish();
+                    return;
+                }
+
+                startupDelayTimer = 0f;
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    Agent.isStopped = false;
+                }
+                if (State == RealidadEnemyState.Patrolling)
+                {
+                    PickNextDestination();
+                }
+            }
+
+            // Si está dormido o inactivo (excepto retirada pacífica al almacén)
+            bool peacefulRetreat = DisableProximityCapture && State == RealidadEnemyState.Retreating;
+            if (State == RealidadEnemyState.Dormant || (!IsHunting && !peacefulRetreat))
+            {
+                SeesPlayer = false;
+                Speed = 0f;
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    Agent.isStopped = true;
+                    Agent.velocity = Vector3.zero;
+                }
+                PlayAnimation("idle");
+                UpdateAudio(dt);
+                Publish();
+                return;
+            }
+
+            clock += dt;
+            UpdateAudio(dt);
 
             // Inicialización tardía de percepción si no existía
             if (perception == null && Game != null && navigation != null)
@@ -762,42 +1216,17 @@ namespace Piso13.Realidad
                 perception = new P13EnemyPerception(Game, navigation);
             }
 
-            var eye = Position + Vector3.up * 1.5f;
-            var playerTarget = Game != null ? (Game.PlayerPosition + Vector3.up * Mathf.Max(0.5f, Game.EyeHeight - 0.2f)) : Position;
-            var delta = playerTarget - eye;
-            var flat = new Vector3(delta.x, 0, delta.z);
+            Vector3 playerPos = Game != null ? Game.PlayerPosition : Position;
+            var flat = new Vector3(playerPos.x - Position.x, 0f, playerPos.z - Position.z);
             float distance = flat.magnitude;
-            var forward = Quaternion.Euler(0, Yaw, 0) * Vector3.forward;
+            Vector3 forward = Root != null ? new Vector3(Root.forward.x, 0f, Root.forward.z) : (Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward);
+            if (forward.sqrMagnitude > 0.0001f) forward.Normalize();
+            else forward = Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward;
 
-            // Detección de visión directa al jugador (NavMesh raycast + cajas lógicas + colliders físicos)
-            Vector3 playerTorso = Game != null ? (Game.PlayerPosition + Vector3.up * 0.9f) : playerTarget;
-            bool clearSight = HasLineOfSightToPlayer();
-
-            // Captura por proximidad física (contacto directo)
-            if (!DisableProximityCapture && distance < 1.6f && clearSight && !P13HidingSpot.IsPlayerHidden && (Game == null || !Game.IsInLocker))
+            // Si está en retirada pacífica tras completar todas las anomalías, solo navegar al almacén sin percibir ni atacar
+            if (peacefulRetreat)
             {
-                if (Game != null && Game.Phase == P13RealidadGame.GamePhase.Playing)
-                {
-                    var toPlayer = (Game.PlayerPosition - Position);
-                    toPlayer.y = 0;
-                    if (toPlayer.sqrMagnitude > 0.001f)
-                    {
-                        Yaw = Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
-                        Publish();
-                    }
-
-                    Game.TriggerCapture();
-                    return;
-                }
-            }
-
-            // Si está dormido (primeros segundos antes de cerrar la advertencia)
-            if (!IsHunting || State == RealidadEnemyState.Dormant)
-            {
-                Speed = 0f;
-                PlayAnimation("idle");
-                Publish();
-                return;
+                SeesPlayer = false;
             }
 
             // Expiración de eventos temporales
@@ -811,95 +1240,133 @@ namespace Piso13.Realidad
             Vector3? perceptionTarget = null;
             bool forcePermanentHunt = false;
             float realitySpeedMultiplier = 1.0f;
-            if (perception != null)
+            if (!peacefulRetreat && IsHunting && perception != null)
             {
                 perception.Tick(dt, out perceptionTarget, out forcePermanentHunt, out realitySpeedMultiplier);
             }
 
-            // 2. Visión del jugador
-            bool flashlightOn = Game != null && Game.Flashlight;
-            bool isCrouched = Game != null && Game.Crouched;
+            // 2. Visión del jugador (cono frontal estricto + alcance acotado por sala + linterna direccional + oclusión 3D)
+            bool isCrouched;
+            bool flashlightTowardsEnemy;
+            float maxVisionDist;
+            float visionAngleCos;
+            ComputeVisionParameters(flat, distance, out isCrouched, out flashlightTowardsEnemy, out maxVisionDist, out visionAngleCos);
 
-            int playerRoom = Game != null ? P13RealidadRules.Room(Game.PlayerPosition) : 0;
-            int enemyRoom = P13RealidadRules.Room(Position);
-            bool sameRoom = playerRoom == enemyRoom;
+            bool inAngle = distance > 0.0001f && Vector3.Dot(forward, flat / distance) >= visionAngleCos;
+            bool clearSight = !peacefulRetreat && IsHunting && distance < maxVisionDist && inAngle && HasLineOfSightToPlayer();
 
-            // Rango de visión reactivo y natural:
-            // - De pie: hasta 12.5m (o 18m con linterna o 15m en la misma sala)
-            // - Agachado: hasta 6.5m (o 11m con linterna)
-            float maxVisionDist = isCrouched
-                ? (flashlightOn ? 11.0f : 6.5f)
-                : (flashlightOn ? 18.0f : (sameRoom ? 15.0f : 12.5f));
-
-            // Cono de visión: 60° a cada lado (120° en total). A menos de 1.8m tiene visión periférica total
-            float visionAngleCos = Mathf.Cos((isCrouched ? 50f : 60f) * Mathf.Deg2Rad);
-            bool inAngle = distance < 1.8f || Vector3.Dot(forward, flat.normalized) >= visionAngleCos;
-
-            SeesPlayer = distance < maxVisionDist && inAngle && clearSight && !P13HidingSpot.IsPlayerHidden && (Game == null || !Game.IsInLocker);
+            SeesPlayer = clearSight && !P13HidingSpot.IsPlayerHidden && (Game == null || !Game.IsInLocker);
 
             if (SeesPlayer)
             {
-                // Al detectar al jugador con línea de visión despejada
-                float confidenceRate = (isCrouched && distance > 3.0f) ? 1.8f : 4.0f;
+                // Acumulación de confianza progresiva según distancia (inmediata de cerca, gradual a media/larga distancia)
+                float distFactor = Mathf.InverseLerp(3.5f, Mathf.Max(3.6f, maxVisionDist), distance);
+                float confidenceRate = Mathf.Lerp(4.2f, 1.1f, distFactor) * (isCrouched && distance > 3.0f ? 0.55f : 1.0f);
                 confidence = Mathf.Min(1f, confidence + dt * confidenceRate);
-                lastSeen = clock;
                 Alert = Mathf.Min(100f, Alert + dt * (isCrouched ? 45f : 95f));
 
-                // Guardar la posición en memoria de inmediato para perseguirlo
-                memory = Game != null ? Game.PlayerPosition : Position;
+                bool closeImmediate = distance < 4.0f;
+                float huntThreshold = flashlightTowardsEnemy ? 0.35f : 0.50f;
+                float investigateThreshold = 0.22f;
+
+                if (State == RealidadEnemyState.Hunting || closeImmediate || confidence >= investigateThreshold)
+                {
+                    lastSeen = clock;
+                    lastHuntStimulusTime = -999f;
+                    memory = Game != null ? Game.PlayerPosition : Position;
+                    _targetSource = "Vision";
+                }
 
                 if (!DisableProximityCapture && State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
                 {
-                    // Si lo ve de cerca (< 4.0m) o acumula suficiente confianza visual: inicia cacería directa
-                    // Si lleva linterna a mayor distancia, acumula confianza rápidamente antes de pasar a Hunting
-                    if (confidence >= 0.35f || distance < 4.0f || (flashlightOn && confidence >= 0.15f))
+                    if (closeImmediate || confidence >= huntThreshold)
                     {
                         if (State != RealidadEnemyState.Hunting)
                         {
-                            Debug.Log($"[RealidadEnemy] ¡Jugador avistado! Iniciando Cacería (dist={distance:F1}m, conf={confidence:F2}, linterna={flashlightOn})");
+                            LastTransitionReason = "Vision";
+                            Debug.Log($"[RealidadEnemy] ¡Jugador avistado! Iniciando Cacería (dist={distance:F1}m, conf={confidence:F2}, hazLinterna={flashlightTowardsEnemy})");
                         }
                         State = RealidadEnemyState.Hunting;
                     }
-                    else if (State != RealidadEnemyState.Hunting)
+                    else if (State != RealidadEnemyState.Hunting && confidence >= investigateThreshold)
                     {
                         State = RealidadEnemyState.Investigating;
+                        LastTransitionReason = "VisionGlimpse";
                         investigateWaitTimer = 2.0f;
                     }
                 }
             }
-            else
+            else if (!peacefulRetreat)
             {
                 if (!forcePermanentHunt)
                 {
                     confidence = Mathf.Max(0f, confidence - dt * 1.0f);
                     Alert = Mathf.Max(0f, Alert - dt * 3.5f);
-                    // Mantiene la cacería hacia la última posición conocida durante 3.5 segundos antes de pasar a investigar
-                    if (State == RealidadEnemyState.Hunting && clock - lastSeen > 3.5f)
+                    bool visualGraceExpired = (clock - lastSeen) > 3.5f;
+                    bool stimulusGraceExpired = (clock - lastHuntStimulusTime) > StimulusHuntDuration;
+                    if (State == RealidadEnemyState.Hunting && visualGraceExpired && stimulusGraceExpired)
                     {
                         State = RealidadEnemyState.Investigating;
+                        LastTransitionReason = "LostSight";
                         investigateWaitTimer = 2.0f;
                     }
                 }
             }
 
             // Si la barra llega a 0: cacería permanente implacable
-            if (forcePermanentHunt)
+            if (!peacefulRetreat && forcePermanentHunt)
             {
                 if (State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
                 {
+                    if (State != RealidadEnemyState.Hunting) LastTransitionReason = "RealidadCero";
                     State = RealidadEnemyState.Hunting;
                 }
                 memory = Game != null ? Game.PlayerPosition : Position;
+                _targetSource = "RealidadCero";
             }
             // O si hay ping de percepción (realidad < 50%) y no ve al jugador directamente
-            else if (perceptionTarget.HasValue && !SeesPlayer && State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
+            else if (!peacefulRetreat && perceptionTarget.HasValue && !SeesPlayer && State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating)
             {
                 memory = perceptionTarget.Value;
+                _targetSource = "PerceptionPing";
                 if (State != RealidadEnemyState.Hunting)
                 {
                     State = RealidadEnemyState.Investigating;
+                    LastTransitionReason = "PerceptionPing";
                     investigateWaitTimer = 2.0f;
                     RouteTo(perceptionTarget.Value);
+                }
+            }
+
+            // Captura por proximidad física: requiere IA habilitada, estado Hunting activo, mismo piso/altura y ausencia de oclusión 3D
+            if (IsHunting && !DisableProximityCapture && State == RealidadEnemyState.Hunting && Game != null && Game.Phase == P13RealidadGame.GamePhase.Playing)
+            {
+                if (!P13HidingSpot.IsPlayerHidden && !Game.IsInLocker)
+                {
+                    if (distance < 1.6f && IsSameFloorAndHeight(Game.PlayerPosition) && HasLineOfSightToPlayer(true))
+                    {
+                        var toPlayer = Game.PlayerPosition - Position;
+                        toPlayer.y = 0f;
+                        if (toPlayer.sqrMagnitude > 0.001f)
+                        {
+                            Yaw = Mathf.Atan2(toPlayer.x, toPlayer.z) * Mathf.Rad2Deg;
+                            Publish();
+                        }
+
+                        Game.TriggerCapture();
+                        return;
+                    }
+                }
+                else if (forcePermanentHunt && Game.IsInLocker)
+                {
+                    var occLocker = P13LockerHidingSpot.CurrentOccupiedLocker;
+                    Vector3 lockerPoint = (occLocker != null) ? occLocker.transform.position : Game.PlayerPosition;
+                    Vector3 flatLocker = new Vector3(lockerPoint.x - Position.x, 0f, lockerPoint.z - Position.z);
+                    if (flatLocker.magnitude < 1.8f && IsSameFloorAndHeight(lockerPoint))
+                    {
+                        Game.TriggerCapture();
+                        return;
+                    }
                 }
             }
 
@@ -911,12 +1378,26 @@ namespace Piso13.Realidad
                 doorTimer -= dt;
                 PlayAnimation("wall_brace_left");
 
-                // Si el jugador abre la puerta, entra y caza
+                // Si el jugador abre la puerta, entra si lo ve o investiga el interior de la oficina sin filtrar escondites
                 if (Game != null && Game.World != null && !Game.World.DoorClosed)
                 {
-                    State = RealidadEnemyState.Hunting;
-                    memory = Game.PlayerPosition;
-                    RouteTo(Game.PlayerPosition);
+                    if (forcePermanentHunt || CheckCurrentlySeesPlayerImmediate())
+                    {
+                        State = RealidadEnemyState.Hunting;
+                        LastTransitionReason = "DoorOpened";
+                        memory = Game.PlayerPosition;
+                        _targetSource = forcePermanentHunt ? "RealidadCero" : "Vision";
+                        RouteTo(Game.PlayerPosition, true);
+                    }
+                    else
+                    {
+                        State = RealidadEnemyState.Investigating;
+                        LastTransitionReason = "DoorOpenedInvestigate";
+                        investigateWaitTimer = 2.5f;
+                        memory = destinations[0];
+                        _targetSource = "DoorOpenedInvestigate";
+                        RouteTo(destinations[0], true);
+                    }
                     return;
                 }
 
@@ -955,44 +1436,37 @@ namespace Piso13.Realidad
                 if (!forcePermanentHunt && !SeesPlayer && !memory.HasValue)
                 {
                     State = RealidadEnemyState.Patrolling;
-                    decisionTimer = 2.0f;
+                    LastTransitionReason = "NoMemoryReturnPatrol";
+                    waypointWaitTimer = UnityEngine.Random.Range(patrolWaitMin, patrolWaitMax);
                     PickNextDestination();
                     Publish();
                     return;
                 }
 
-                // Si el jugador entra a un escondite, perseguir sólo hasta el último punto conocido (la entrada)
+                // Seleccionar objetivo sin filtrar nunca escondites no observados (P13HidingSpot.LastKnownPosition)
                 Vector3 target;
-                if (P13HidingSpot.IsPlayerHidden)
+                if (forcePermanentHunt)
                 {
-                    target = P13HidingSpot.LastKnownPosition;
+                    if (Game != null && Game.IsInLocker && P13LockerHidingSpot.CurrentOccupiedLocker != null)
+                    {
+                        target = P13LockerHidingSpot.CurrentOccupiedLocker.transform.position;
+                    }
+                    else
+                    {
+                        target = Game != null ? Game.PlayerPosition : Position;
+                    }
                     memory = target;
+                    _targetSource = "RealidadCero";
                 }
-                else if (forcePermanentHunt || SeesPlayer)
+                else if (SeesPlayer)
                 {
                     target = Game != null ? Game.PlayerPosition : Position;
+                    memory = target;
+                    _targetSource = "Vision";
                 }
                 else
                 {
                     target = memory.Value;
-                }
-
-                bool reachedMemoryPoint = false;
-                if (Agent != null && Agent.isOnNavMesh)
-                {
-                    reachedMemoryPoint = !Agent.pathPending && Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f);
-                }
-                else if (navigator != null)
-                {
-                    reachedMemoryPoint = navigator.ReachedDestination;
-                }
-
-                // Si llegó al punto de memoria y ya no ve al jugador (por ejemplo porque se escondió), investiga y pierde el rastro
-                if (!SeesPlayer && !forcePermanentHunt && memory.HasValue && reachedMemoryPoint)
-                {
-                    State = RealidadEnemyState.Investigating;
-                    investigateWaitTimer = 3.0f;
-                    memory = null;
                 }
 
                 bool office = P13RealidadRules.Room(target) == 1;
@@ -1005,6 +1479,7 @@ namespace Piso13.Realidad
                     if (Vector3.Distance(Position, destinations[9]) < 0.6f)
                     {
                         State = RealidadEnemyState.AtDoor;
+                        LastTransitionReason = "ClosedOfficeDoor";
                         doorTimer = 5.0f;
                         if (Agent != null && Agent.isOnNavMesh) Agent.ResetPath();
                         if (navigator != null) navigator.ClearPath();
@@ -1022,77 +1497,150 @@ namespace Piso13.Realidad
                     destination = -1;
                     RouteTo(target);
                 }
+
+                bool reachedMemoryPoint = false;
+                float flatToTarget = Vector2.Distance(new Vector2(Position.x, Position.z), new Vector2(target.x, target.z));
+                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                {
+                    bool routeMatchesTarget = Vector2.Distance(new Vector2(_lastRouteGoal.x, _lastRouteGoal.z), new Vector2(target.x, target.z)) < 0.6f;
+                    reachedMemoryPoint = flatToTarget <= (Agent.stoppingDistance + 0.55f) ||
+                                         (routeMatchesTarget && !Agent.pathPending && Agent.hasPath && Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f));
+                }
+                else if (navigator != null)
+                {
+                    reachedMemoryPoint = flatToTarget <= 0.65f || navigator.ReachedDestination;
+                }
+
+                // Si llegó al último punto válido conocido y ya no ve al jugador, investiga brevemente y limpia el rastro
+                if (!SeesPlayer && !forcePermanentHunt && memory.HasValue && reachedMemoryPoint)
+                {
+                    State = RealidadEnemyState.Investigating;
+                    LastTransitionReason = "ReachedMemory";
+                    lastHuntStimulusTime = -999f;
+                    investigateWaitTimer = 3.0f;
+                    memory = null;
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                    {
+                        Agent.ResetPath();
+                        Agent.isStopped = true;
+                        Agent.velocity = Vector3.zero;
+                    }
+                }
             }
             else if (State == RealidadEnemyState.Investigating)
             {
                 if (memory.HasValue)
                 {
-                    RouteTo(memory.Value);
+                    Vector3 invTarget = memory.Value;
+                    RouteTo(invTarget);
 
                     bool reachedInvestigate = false;
-                    if (Agent != null && Agent.isOnNavMesh)
+                    float flatToInv = Vector2.Distance(new Vector2(Position.x, Position.z), new Vector2(invTarget.x, invTarget.z));
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
-                        reachedInvestigate = !Agent.pathPending && Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f);
+                        bool routeMatchesInv = Vector2.Distance(new Vector2(_lastRouteGoal.x, _lastRouteGoal.z), new Vector2(invTarget.x, invTarget.z)) < 0.6f;
+                        reachedInvestigate = flatToInv <= (Agent.stoppingDistance + 0.55f) ||
+                                             (routeMatchesInv && !Agent.pathPending && (!Agent.hasPath || Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f)));
                     }
                     else if (navigator != null)
                     {
-                        reachedInvestigate = navigator.ReachedDestination;
+                        reachedInvestigate = flatToInv <= 0.65f || navigator.ReachedDestination;
                     }
 
                     if (reachedInvestigate)
                     {
+                        if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                        {
+                            Agent.isStopped = true;
+                            Agent.velocity = Vector3.zero;
+                        }
                         investigateWaitTimer -= dt;
                         if (investigateWaitTimer <= 0f)
                         {
                             memory = null;
                             State = RealidadEnemyState.Patrolling;
-                            decisionTimer = 1.0f;
+                            LastTransitionReason = "InvestigateFinishedReturnPatrol";
                             PickNextDestination();
                         }
                     }
                 }
                 else
                 {
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                    {
+                        Agent.isStopped = true;
+                        Agent.velocity = Vector3.zero;
+                    }
                     investigateWaitTimer -= dt;
                     if (investigateWaitTimer <= 0f)
                     {
                         State = RealidadEnemyState.Patrolling;
-                        decisionTimer = 1.0f;
+                        LastTransitionReason = "InvestigateFinishedReturnPatrol";
                         PickNextDestination();
                     }
                 }
             }
             else if (State == RealidadEnemyState.Patrolling)
             {
-                bool reachedPatrol = false;
-                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                if (waypointWaitTimer > 0f)
                 {
-                    if (!Agent.pathPending)
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
-                        if (Agent.hasPath)
-                        {
-                            reachedPatrol = Agent.remainingDistance <= (Agent.stoppingDistance + 0.35f);
-                        }
-                        else
-                        {
-                            // Si no tiene ruta ni está pendiente, necesita elegir destino inmediatamente
-                            reachedPatrol = true;
-                        }
+                        Agent.isStopped = true;
+                        Agent.velocity = Vector3.zero;
+                    }
+                    waypointWaitTimer -= dt;
+                    if (waypointWaitTimer <= 0f)
+                    {
+                        waypointWaitTimer = 0f;
+                        location = destination >= 0 ? destination : location;
+                        PickNextDestination();
                     }
                 }
-                else if (navigator != null)
+                else
                 {
-                    reachedPatrol = navigator.ReachedDestination || !navigator.HasPath;
-                }
-
-                if (reachedPatrol)
-                {
-                    decisionTimer -= dt;
-                    if (decisionTimer <= 0f)
+                    bool reachedPatrol = false;
+                    bool needsImmediateDestination = false;
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
-                        location = destination >= 0 ? destination : location;
-                        decisionTimer = UnityEngine.Random.Range(patrolWaitMin, patrolWaitMax);
+                        if (!Agent.pathPending)
+                        {
+                            if (Agent.hasPath)
+                            {
+                                if (Agent.pathStatus == NavMeshPathStatus.PathInvalid)
+                                {
+                                    needsImmediateDestination = true;
+                                }
+                                else
+                                {
+                                    reachedPatrol = Agent.remainingDistance <= (Agent.stoppingDistance + 0.35f);
+                                }
+                            }
+                            else
+                            {
+                                needsImmediateDestination = true;
+                            }
+                        }
+                    }
+                    else if (navigator != null)
+                    {
+                        if (!navigator.HasPath) needsImmediateDestination = true;
+                        else reachedPatrol = navigator.ReachedDestination;
+                    }
+
+                    if (needsImmediateDestination)
+                    {
                         PickNextDestination();
+                    }
+                    else if (reachedPatrol)
+                    {
+                        waypointWaitTimer = UnityEngine.Random.Range(patrolWaitMin, patrolWaitMax);
+                        if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+                        {
+                            Agent.ResetPath();
+                            Agent.isStopped = true;
+                            Agent.velocity = Vector3.zero;
+                        }
                     }
                 }
             }
@@ -1152,6 +1700,16 @@ namespace Piso13.Realidad
                 SpeedBoostTimer -= dt;
                 desiredSpeed *= SpeedBoostMultiplier; // +25% de velocidad (x1.25) por 5s tras reporte incorrecto
             }
+            if (PuzzleErrorBoostTimer > 0f)
+            {
+                PuzzleErrorBoostTimer = Mathf.Max(0f, PuzzleErrorBoostTimer - dt);
+                bool exactModeNow = forcePermanentHunt || (Game != null && Game.Sleep <= 0f) || (perception != null && perception.IsExactTracking);
+                if (PuzzleErrorBoostTimer > 0f && !exactModeNow)
+                {
+                    desiredSpeed *= PuzzleErrorBoostMultiplier; // +10% de velocidad (x1.10) por 5s tras error en puzzle de luces
+                }
+            }
+            LastCalculatedDesiredSpeed = desiredSpeed;
 
             if (Agent != null && Agent.isOnNavMesh)
             {
@@ -1219,6 +1777,12 @@ namespace Piso13.Realidad
 
         public void Pause(bool p)
         {
+            isPaused = p;
+            if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+            {
+                Agent.isStopped = p || startupDelayTimer > 0f || waypointWaitTimer > 0f || State == RealidadEnemyState.Dormant;
+                if (p) Agent.velocity = Vector3.zero;
+            }
             if (Anim != null)
             {
                 foreach (AnimationState s in Anim)

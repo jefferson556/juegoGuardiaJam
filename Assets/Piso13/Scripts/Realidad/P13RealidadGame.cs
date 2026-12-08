@@ -294,6 +294,7 @@ namespace Piso13.Realidad
             EndingSequenceTriggered = false; EndingPhoneRinging = false; IsRealityFrozen = false;
             isEndingCinematicActive = false; endingPhoneTimer = 5f; IsPlayerMovementFrozen = false;
             IsInLocker = false;
+            P13HidingSpot.SetPlayerHidden(false, Vector3.zero);
             AutoSetupLockers();
             headPhase = 0f; noiseDistance = 0f; cctvLook = Vector2.zero;
             Audio.ResetSession(); Time.timeScale = 1f; AudioListener.pause = false;
@@ -956,10 +957,6 @@ namespace Piso13.Realidad
                 {
                     realityTimer -= interval;
                     Sleep = Mathf.Max(0f, Sleep - 1.0f);
-                    if (Sleep <= 0f && Phase == GamePhase.Playing && !IsRealityFrozen)
-                    {
-                        TriggerCapture();
-                    }
                 }
             }
 
@@ -1958,6 +1955,7 @@ namespace Piso13.Realidad
             IsPlayerMovementFrozen = true;
             IsRealityFrozen = true; // La barra de realidad deja de bajar, inmunidad total a Game Over
             EndingPhoneRinging = false;
+            if (Enemy != null) Enemy.Pause(true);
 
             // Ocultar mano y linterna mientras escucha en el teléfono vintage
             if (hand) hand.gameObject.SetActive(false);

@@ -561,3 +561,102 @@ Consultadas dependencias/dependientes con AssetDatabase.GetDependencies y búsqu
 
 ## Criterio de aceptación
 El guardia patrulla al inicio y solo tiene visión normal dentro del cono frontal con oclusión correcta. Recibe ruido a un radio un 30 % menor y conserva Realidad sobrenatural. Un error del puzzle provoca caza del punto del fallo y +10 % durante 5 s, salvo visión actual (mantiene seguimiento) o rastreo exacto (ignora penalización). Realidad 0 ya no derrota automáticamente: permite jugar la cacería exacta existente hasta captura física. Sin reconstrucción de escena, cambios de modelos/luces o modificaciones de otras escenas.
+
+---
+
+# Revisión actual: oclusión desde Punto3 y zona de cafetera
+**Alcance de esta aprobación:** reparar únicamente la detección visual a través de paredes y verificar su regresión en las posiciones reportadas. Sustituye el estado diferido de la revisión anterior para esta corrección, pero no autoriza reimplementar sus funciones ni reconstruir la escena. La lectura actual demuestra que varios ajustes anteriores ya existen en los scripts; no se afirma quién ni cuándo los implementó. Solo se ha investigado y editado este documento, sin cambios de juego.
+
+# Project Overview
+- **Game Title:** Piso 13.
+- **High-Level Concept:** Terror en primera persona con patrulla, persecución, ruido y Realidad sobrenatural. Garantizar que las paredes opacas bloqueen visión normal y captura física, diferenciando avistamiento de investigación por estímulos.
+- **Players:** Un jugador contra IA.
+- **Inspiration / Reference Games:** Conservar diseño existente; sin nuevas referencias.
+- **Tone / Art Direction:** Terror nocturno; sin cambios estéticos.
+- **Target Platform:** StandaloneWindows64.
+- **Screen Orientation / Resolution:** Conservar configuración de escritorio actual.
+- **Render Pipeline:** PC_RPAsset, URP según contexto previamente verificado; no modificarlo.
+- **Unity:** 6000.5.5f1; navegación existente, no reemplazar backend.
+
+# Game Mechanics
+## Core Gameplay Loop
+- Patrulla actual → visión frontal válida y libre → persecución → memoria/búsqueda → patrulla.
+- Una pared opaca que tapa cabeza y torso debe producir `SeesPlayer=false`, sin adquirir/actualizar memoria visual ni disparar captura a través de ella.
+- No exigir arbitrariamente que cabeza Y torso sean visibles si existe una apertura real o cobertura parcial: visibilidad parcial legítima sigue siendo posible. Los puntos de muestreo deben corresponder al cuerpo real, no pasar por encima/debajo por una altura errónea.
+- Conservar oído reducido a 0,70, reportes, error del puzzle (+10 %/5 s), memoria y percepción sobrenatural. Son estímulos que pueden llevar al guardia a otra habitación sin verla; no etiquetarlos como visión.
+- Realidad >=50 sirve como baseline sin rastreo sobrenatural. En Realidad 0 conservar conocimiento exacto, pero no `SeesPlayer=true` a través de pared ni captura atravesándola.
+- Conservar posiciones de patrulla/cafetera, velocidades, cono y rangos actuales. No solucionar el defecto reduciendo alcance o moviendo Punto3.
+
+## Controls and Input Methods
+Sin cambios de controles. New Input System según contexto actual. Ninguna tecla nueva de depuración; pruebas desde editor e infraestructura existente.
+
+# UI
+Sin cambios en HUD ni Canvas. Usar diagnóstico de Inspector/gizmos y registros opcionales, acotados por transición:
+```text
+Estado: Investigating | Motivo: Noise
+SeesPlayer: false | Realidad: 100
+Ojos guardia: (x,y,z)
+Muestras jugador: cabeza / torso
+Rayos: bloqueados / visibles
+Bloqueante: nombre + capa + punto de impacto
+Objetivo: memoria visual / ruido / reporte / error / Realidad
+```
+El diagnóstico debe mostrar motivo de la última actualización de objetivo, no solo una transición antigua, para distinguir acercamiento a la cafetera de avistamiento nuevo.
+
+# Key Asset & Context
+## Estado y hallazgos verificados por lectura
+- Escena cargada `Assets/Piso13/Scenes/Piso13 Realidad.unity`; una consulta breve confirmó escena sin cambios pendientes, PlayerPosition `(-5.60,0.80,-6.00)`, EyeHeight 1,65, Sleep 100 y referencia Game.Enemy=RealidadEnemy en editor. No es estado de la sesión problemática.
+- Coordenadas reportadas por usuario: `(-1.120394, 1.65, -4.677587)`. Es posible que sean Transform de PlayerCamera, no PlayerPosition: el Y 1,65 coincide con EyeHeight. Reproducir ambas interpretaciones, sin asumirlas equivalentes.
+- YAML actual: Zona_Almacen_Patrol, parent raíz, posición `(5.502,-0.078,5.785)` sin rotación/escala; Punto3 local `(-0.281,0.2986,-7.313)`, por tanto mundial **`(5.221,0.2206,-1.528)`**. Ha cambiado respecto al inventario histórico; usar posición actual y proyección NavMesh real al probar.
+- Enemy actual ya incluye hearingRadiusMultiplier=0,70, PuzzleErrorBoostTimer, gates de inicio/pausa, sincronización previa a visión, cono estricto, LastTransitionReason y raycast multi-hit con fallback al saturar buffer. No repetir esos cambios.
+- `HasLineOfSightToPlayer` líneas 1003–1014 calcula ojos del enemigo desde Position.y con Agent activo, o resta 0,8 si no; calcula playerFloorY=PlayerPosition.y-0,8 y lo suma a cabeza/torso. Usa `headClear || torsoClear`.
+- `P13RealidadGame.UpdateCamera` línea 1867 coloca cámara en `(PlayerPosition.x, EyeHeight, PlayerPosition.z)`: **EyeHeight es altura mundial en ese flujo**, no un offset añadido a PlayerPosition.y. `HasSolidPhysicalCollision` usa alturas mundiales 0,35–1,45, independientemente del Y lógico. El contrato de percepción mezcla representaciones y necesita una fuente explícita, especialmente si las coordenadas dadas son de cámara o alguien cambia Y del spawn.
+- `IsPhysicalSegmentClear` usa todos los layers, Ignore triggers y descuenta 0,15 m del segmento. Ignora jerarquía propia, Root y cualquier collider con tag Player. Las paredes con collider trigger, deshabilitado, hueco geométrico, tags erróneos o extremo dentro del collider requieren revisión, no están demostradas como causa en esta sesión.
+- `World.Clear` se combina con pruebas físicas y puede usar proxies lógicos; no sustituye la auditoría de pared visual/collider ni debe editarse globalmente para ocultar este defecto.
+- Captura actual usa HasLineOfSightToPlayer(true); corregir una función compartida debe cubrir persecución y captura sin romper escondites.
+- Ruido actual `AlertNoise` investiga snapshot, radio `18 * intensidad * 0,70`; asigna LastTransitionReason=Noise. Acercarse a cafetera puede ser investigación, no visión. A la posición reportada, distancia horizontal desde Punto3 es aproximadamente 7,08 m: fuera de radio de caminar 4,41 m, dentro de carrera 9,45 m; calcular distancia real durante recorrido, no solo al llegar.
+- Tests existentes en `Assets/Piso13/Editor/P13EmergencyLightPuzzleTests.cs` verifican PuertaFalsa y prioridad visual del error; esa prueba no cubre el escenario exacto Punto3 → posición reportada.
+- Consola previa a consultas sin errores/advertencias. Una consulta de diagnóstico falló al formatear el campo Agent no asignado de editor; **no demuestra ausencia de NavMeshAgent**, que puede resolverse al inicializar. No modificar paquete ni tratar ese error del diagnóstico como causa gameplay.
+
+## Limitaciones de comprobación y dependencias
+Las consultas en vivo de jerarquía, dependencias y rayos exactos agotaron tiempo de respuesta; no se obtuvo lista de impactos ni reproducción en Play. No se afirma una causa única ni éxito de una corrección. Antes de implementar es obligatorio completar dependencias/dependientes (herramienta dedicada si disponible; si no AssetDatabase.GetDependencies y búsqueda de consumidores), resolver Agent real, posiciones mundiales/colliders y observar motivo de transición. No modificar paquetes ni escenas de recuperación.
+
+## Assets a modificar o verificar
+- `Assets/Piso13/Scripts/Realidad/P13RealidadEnemy.cs`: contrato espacial de percepción, consulta de oclusión, caché/diagnóstico y consumo visual coherente.
+- `Assets/Piso13/Scripts/Realidad/P13RealidadGame.cs`: verificar contrato de PlayerPosition/EyeHeight y vista CCTV; cambios mínimos solo si hace falta exponer muestras del cuerpo independientes de cámara remota.
+- `Assets/Piso13/Scripts/Realidad/P13RealidadWorld.cs`, SceneBindings y SpatialAuthoring: leer extracción de obstáculos/proxies y door states; no editar mundo/navegación global por defecto.
+- `Assets/Piso13/Scenes/Piso13 Realidad.unity`: pared(es) que realmente bloquean el segmento y collider/capa/tag, solo corregir si se prueba una configuración defectuosa. Conservar modelos/transforms; preferir override local o collider proxy fiel cuando el modelo visual carece de collider.
+- `Assets/Piso13/Editor/P13EmergencyLightPuzzleTests.cs`: extender o crear tests de percepción bajo Editor siguiendo su arquitectura existente. No introducir NUnit/asmdefs incompatibles ni paquetes nuevos.
+- Doc local de diagnóstico de IA o guía existente: documentar diferencia visión/ruido/memoria/Realidad, posición de reproducción y contrato espacial.
+
+## Enfoques
+1. **Reparar oclusión existente y configuración local — recomendado:** mantener IA y rayos multi-hit, corregir altura/segmento/caché y colliders solo con evidencia. Menor impacto, conserva dinámicas de sigilo y autonomía (SDT/MDA). Es la propuesta sometida a aprobación por tratarse de una corrección localizada.
+2. Crear un nuevo framework de percepción/oclusores: puede facilitar más variedad de materiales a futuro, pero añade migración y riesgo sin resolver por sí solo geometría/colliders incorrectos; fuera del alcance.
+
+# Implementation Steps
+1. **Reproducir baseline exacto sin editar gameplay.** Actualizar dependencias y consumers de los assets anteriores, consola y cambios pendientes. Resolver Agent real bajo Root, NavMeshSurface/Obstacle/Links/Modifiers existentes y posición de Punto3 proyectada. Obtener posición mundial de cafetera y paredes entre puntos. Con Realidad 100, sin ruido/reportes/error previo, colocar jugador mediante preparación de test (no mover escena guardada), observar recorrido al Punto3 y motivo/estado/memoria. Probar coordenadas como cámara y como posición lógica, registrando ambas. **Dependencias:** aprobación de esta revisión y conexión operativa del editor.
+2. **Auditar cada rayo y pared.** Registrar eye/targetHead/targetTorso, hits completos, colliders propios, layers/tags/triggers y overlaps en extremos. Comprobar si cabeza/torso están realmente ocultos, si se atraviesa hueco legítimo o si se apunta fuera del cuerpo; auditar normales/sidedness de MeshCollider y escala/bounds reales. Contrastar World.Clear/proxy con geometría actual. Verificar caché después de pasar de puerta abierta a pared y de girar/cambiar posición. **Dependencias:** paso 1.
+3. **Normalizar muestras corporales de visión.** Establecer fuente explícita de pies/ojos del enemigo desde Agent.transform y anclaje/offset coherente, sin multiplicar altura de raíz indebidamente. Obtener cabeza/torso del jugador conforme al contrato real de Game; EyeHeight mundial no vuelve a sumarse como offset. No usar View.transform si está en CCTV, captura u otra cámara remota; no derivar pies a ciegas de Y-0,8. Conservar soporte de agachado y flujo actual de pisos. Compartir muestras entre Tick, CheckCurrentlySeesPlayerImmediate y captura. **Archivos:** Enemy; Game solo si se necesita exponer posición corporal. **Dependencias:** pasos 1–2.
+4. **Corregir prueba física y caché.** Mantener multi-hit/buffer seguro; filtrar exclusivamente colliders propios/jugador válidos, no paredes por tag erróneo. Cubrir segmento hasta el cuerpo sin margen final que salte una pared cercana; si requiere margen, limitarlo a superficie del jugador justificada, no 0,15 fijo universal. Detectar origen/destino dentro de bloqueante para no tratar falta de hit como visión libre. Triggers de interacción no bloquean; una pared debe tener representación sólida de oclusión coherente. Invalidar caché con movimiento/cambio significativo del segmento y estado de puertas; antes de adquirir/actualizar memoria visual o capturar confirmar resultado fresco para no atravesar pared durante 0,08 s. Mantener OR de muestras visibles válidas, sin cambiarlo a AND como parche arbitrario. **Dependencias:** pasos 2–3.
+5. **Corrección local de escena solo si necesaria.** Si pared visible carece de collider adecuado, corregir/añadir proxy sólido fiel mediante override local, con Undo y análisis de impacto; no convertir todos los triggers, tocar FBX fuente ni mover nivel. Verificar que no bloquea puertas/aberturas legítimas ni daña colisión de jugador. Rebake NavMesh únicamente si cambió geometría relevante y se demuestra necesario para navegación; no usar NavMesh.Raycast como sustituto de oclusión 3D. **Dependencias:** pasos 1–4; omitir si configuración correcta.
+6. **Cerrar consumo visual y diagnóstico.** Garantizar que solo muestra validada alimenta SeesPlayer y memoria visual; detrás de pared puede seguir memoria antigua o estímulo explícito, no actualizar desde posición oculta por visión. Registrar origen de cada objetivo y bloqueante de consulta, no solo LastTransitionReason antiguo. Conservar ruido, Realidad, reportes y error del puzzle sin cambios de balance. **Dependencias:** pasos 3–5.
+7. **Tests y regresión final.** Añadir tests de geometría aislada y smoke test de escena exacta siguiendo arquitectura editorial existente; verificar persistencia, repetir desde arranque y al menos tres resets. Informar impactos obtenidos y resultados reales, diferenciando tests automatizados de observación manual. **Dependencias:** pasos 1–6.
+
+# Verification & Testing
+- Escena real: Punto3 actual → `(-1.120394,1.65,-4.677587)` interpretado como PlayerCamera (PlayerPosition.y permanece en su contrato real); repetir como PlayerPosition.y=1,65 para detectar confusión de representación sin prometer soporte de teletransporte arbitrario.
+- Realidad 100, quieto, sin reportes/error: tras pared opaca que cubre ambas muestras, SeesPlayer=false, sin nueva memoria visual/Hunting por Vision ni captura. Recorrer todo tramo hacia Punto3, no solo fijar enemigo en destino.
+- Cafetera: observar quieto/agachado y luego caminar/correr. Si hay ruido dentro del radio, permitir Investigating=Noise y snapshot; mover jugador oculto silenciosamente no debe actualizar memoria visual. No confundir llegada a waypoint o búsqueda previa con avistamiento.
+- Ocultación total vs parcial: pared completa bloquea ambas muestras; puerta/hueco real deja ver; cobertura que tapa torso pero deja cabeza realmente visible conserva detección legítima.
+- Alturas de ojos/cuerpo, spawn, Y de waypoint, agachado, jugador y agente en diferentes elevaciones: rays coinciden con cuerpo actual y no pasan encima/debajo de pared accidentalmente.
+- Origen dentro de collider bloqueante, destino dentro de pared, pared a <0,15 m del objetivo, collider propio antes de pared, buffer >=32 impactos y MeshCollider de una sola cara: sin falsa visión libre.
+- Cache: ocultarse/girar/cerrar puerta tras un frame visible; no adquirir nueva memoria visual ni capturar con rayos viejos. Si memoria previa sigue activa, diagnóstico lo muestra como memoria, no visión actual.
+- CCTV: muestreo de cuerpo no usa posición de cámara CCTV. Pausa/modal/llamada/casillero/reset conservan sus gates.
+- Realidad 49: investigación por percepción puede continuar con SeesPlayer=false. En 0 rastrea posición exacta como excepción aceptada, pero pared impide captura hasta llegar físicamente por ruta válida.
+- Error de puzzle tras pared: estímulo puntual y +10 %/5 s conservados, sin regalar seguimiento visual. Ya visible: conserva objetivo; modo exacto ignora penalización conforme a implementación actual.
+- Tests previos PuertaFalsa, memoria, ruido 0,70 y tres resets siguen pasando. Consola sin nuevos errores y prueba manual en Game View desde posición reportada.
+- Guardar/reabrir escena si hubo overrides: colliders/referencias persisten, puertas y paso libre conservados. Build Windows no es requisito de esta corrección; no cambiar Build Settings.
+
+## Criterio de aceptación de esta revisión
+Desde el recorrido actual hacia Punto3 y en la zona de cafetera, las paredes opacas bloquean la visión normal en las coordenadas reportadas y sus alrededores. Se documenta la causa comprobada, no solo un ajuste de alcance. Los rayos corresponden a ojos/cuerpo reales y un objetivo por ruido, memoria o Realidad queda identificado sin presentarse como avistamiento. No hay captura física a través de paredes ni regresión del puzzle, patrulla o reglas sobrenaturales.
+
+**Estado de ejecución:** implementados contrato de alturas mundiales, segmento físico completo en ambos sentidos, protección de extremos en volúmenes, consulta fresca, diagnóstico de rayos y origen de objetivo. Compilación limpia. Pruebas puntuales de Punto3 y geometría superadas; 51 regresiones IA/puzzle superadas en Play. No hubo cambios de escena/FBX/NavMesh. Eliminado runner temporal; editor fuera de Play y escena sin cambios pendientes. Los tres recorridos completos NO se verificaron: prueba multi-frame terminó incompleta en stage 0, posición `(0.74,0.17,6.19)`, 1890 muestras, escala 1, inicio 0 y agente activo/no detenido. No afirmar causa única del fallo original ni aceptación total durante todo el recorrido. Pendiente observación manual de patrulla/cafetera. Guía y evidencia: `Assets/Piso13/Editor/P13GuardVision_uso.md`; pruebas persistentes: `P13GuardVisionTests.cs`.

@@ -54,7 +54,250 @@ namespace Piso13.Editor
             var bindings = SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<P13RealidadSceneBindings>(true)).Single();
             Assert(bindings.EmergencyPuzzle == puzzle, "SceneBindings sin puzzle");
             Assert(!bindings.Lights.Intersect(puzzle.Colors.SelectMany(b => b.EmergencyLight.Lights.Concat(b.ButtonLight.Lights))).Any(), "Luces incluidas en presupuesto del mundo");
+            Assert(bindings.ValidateScene().Count == 0, "SceneBindings inválido: " + string.Join("; ", bindings.ValidateScene()));
+            Assert(bindings.Enemy != null && Mathf.Approximately(bindings.Enemy.hearingRadiusMultiplier, 0.70f), "Multiplicador auditivo por defecto debe ser 0.70");
+            Assert(Mathf.Approximately(bindings.Enemy.PuzzleErrorBoostMultiplier, 1.10f), "Multiplicador de boost por error de luces debe ser 1.10");
+            Assert(Mathf.Approximately(bindings.Enemy.MaxHearingDistance, 16f), "MaxHearingDistance de audio del enemigo no debe alterarse");
             Debug.Log("[Test] Editor: " + _checks + " comprobaciones correctas.");
+        }
+
+        [MenuItem("Piso 13/Pruebas/Validar IA guardia y puzzle (Play Mode)")]
+        public static void ValidateGuardAndPuzzleAIRuntime()
+        {
+            if (!EditorApplication.isPlaying)
+                throw new InvalidOperationException("Ejecuta esta validación dentro de Play Mode.");
+
+            var game = P13RealidadGame.Instance;
+            Assert(game != null && game.SceneBindings != null && game.Enemy != null, "Game/Enemy no inicializados en Play Mode");
+            _game = game;
+            var enemy = game.Enemy;
+            var puzzle = game.SceneBindings.EmergencyPuzzle;
+
+            // Reinicio limpio de base
+            game.StartGameSession();
+            game.ShowModal = false;
+            game.ModalDismissed = true;
+            game.IsPlayerMovementFrozen = false;
+            game.IsRealityFrozen = false;
+            game.CCTV = false;
+            game.Sleep = 85f;
+            P13HidingSpot.SetPlayerHidden(false, Vector3.zero);
+
+            // 1. Espera inicial real de 1.5s al aparecer y patrulla hacia waypoints
+            enemy.gameObject.SetActive(true);
+            enemy.ApplySpawnPosition();
+            enemy.StartHunting(1.5f);
+            Assert(enemy.StartupDelayRemaining > 1.49f, "StartupDelay no inicializado a 1.5s");
+
+            // Colocar jugador a 1.0m justo frente al guardia durante la espera inicial: no debe moverse, ver ni capturar
+            Vector3 spawnPos = enemy.Position;
+            Vector3 spawnFwd = enemy.Root != null ? new Vector3(enemy.Root.forward.x, 0f, enemy.Root.forward.z).normalized : (Quaternion.Euler(0f, enemy.Yaw, 0f) * Vector3.forward);
+            game.PlayerPosition = new Vector3(spawnPos.x + spawnFwd.x * 1.0f, 0.8f, spawnPos.z + spawnFwd.z * 1.0f);
+            enemy.Tick(0.8f);
+            Assert(enemy.StartupDelayRemaining > 0.6f, "StartupDelay no descontó correctamente");
+            Assert(enemy.Speed == 0f && !enemy.SeesPlayer && game.Phase == P13RealidadGame.GamePhase.Playing, "Guardia actuó o capturó durante la espera inicial de 1.5s");
+            Assert(enemy.Agent != null && enemy.Agent.isOnNavMesh && enemy.Agent.isStopped, "NavMeshAgent no estuvo detenido en espera de 1.5s");
+
+            // Alejar al jugador fuera de vista antes de terminar el 1.5s para validar inicio de patrulla
+            game.PlayerPosition = new Vector3(0f, 0.8f, 0.5f);
+            enemy.Tick(0.8f);
+            Assert(enemy.StartupDelayRemaining == 0f && enemy.State == RealidadEnemyState.Patrolling, "No inició patrulla tras 1.5s");
+            Assert(!enemy.Agent.isStopped, "NavMeshAgent siguió detenido tras vencer los 1.5s");
+
+            // 2. Cono frontal estricto: a 1.0m detrás (< 1.8m) NO ve ni captura; delante en línea despejada SÍ detecta
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 180f); // Mirando hacia -Z (0, 0, -1)
+            enemy.StartHunting(0f);
+            game.Flashlight = false;
+            game.Crouched = false;
+            game.PlayerPosition = new Vector3(6.2f, 0.8f, 6.8f); // 1.0m detrás (+Z)
+            Physics.SyncTransforms();
+            enemy.Tick(0.1f);
+            Assert(!enemy.SeesPlayer && enemy.State == RealidadEnemyState.Patrolling && game.Phase == P13RealidadGame.GamePhase.Playing,
+                "Falso positivo trasero a <1.8m: el guardia detectó o capturó de espaldas");
+
+            game.PlayerPosition = new Vector3(6.2f, 0.8f, 3.8f); // 2.0m delante (-Z) sin pared intermedia
+            Physics.SyncTransforms();
+            enemy.Tick(0.12f);
+            Assert(enemy.SeesPlayer && enemy.State == RealidadEnemyState.Hunting, "No detectó al jugador dentro del cono frontal despejado");
+
+            // Regresión Cafetera (Recepción) y (-1.12, -4.68) desde Técnica (Punto3): NO debe detectar a través de paredes ni cruzar 3 salas
+            PlaceEnemy(enemy, new Vector3(5.22f, 0.06f, -1.53f), 240f); // En Punto3 (Técnica)
+            enemy.StartHunting(0f);
+            game.Flashlight = true;
+            game.Crouched = false;
+            game.PlayerPosition = new Vector3(-6.45f, 0.80f, 1.25f); // Quieto junto a la Cafetera en Recepción
+            game.Yaw = 90f;
+            Physics.SyncTransforms();
+            enemy.Tick(0.25f);
+            Assert(!enemy.SeesPlayer && enemy.State == RealidadEnemyState.Patrolling && !enemy.CurrentTargetPosition.HasValue,
+                "Detectó injustamente al jugador parado en la cafetera desde Punto3");
+
+            game.PlayerPosition = new Vector3(-1.120394f, 0.80f, -4.677587f); // Detrás de paredes en Pasillo Sur
+            Physics.SyncTransforms();
+            enemy.Tick(0.25f);
+            Assert(!enemy.SeesPlayer && enemy.State == RealidadEnemyState.Patrolling && !enemy.CurrentTargetPosition.HasValue,
+                "Detectó injustamente al jugador detrás de paredes en (-1.12, -4.68) desde Punto3");
+
+            // Ruido detrás de paredes sólidas (Cafetera -> Punto1 a ~7.83m) debe atenuarse y no alertar
+            PlaceEnemy(enemy, new Vector3(-0.37f, 0.06f, 6.19f), 180f);
+            enemy.StartHunting(0f);
+            enemy.AlertNoise(new Vector3(-6.45f, 0.80f, 1.25f), 0.75f);
+            Assert(enemy.State == RealidadEnemyState.Patrolling, "Oyó carrera a través de paredes sólidas entre Recepción y Pasillo Norte");
+
+            // 3. Oclusión física 3D multi-impacto (incluso con collider propio en Root) y PuertaFalsa cerrada vs abierta
+            puzzle.ResetSession();
+            var tempSelfCol = enemy.Root.gameObject.AddComponent<BoxCollider>();
+            tempSelfCol.center = new Vector3(0f, 1.5f, 0.15f);
+            tempSelfCol.size = new Vector3(0.3f, 0.4f, 0.2f);
+            try
+            {
+                PlaceEnemy(enemy, new Vector3(-5.24f, 0.06f, 1.80f), 0f); // Mirando +Z hacia PuertaFalsa cerrada (z ~ 2.75)
+                enemy.StartHunting(0f);
+                game.PlayerPosition = new Vector3(-5.24f, 0.8f, 3.70f);
+                Physics.SyncTransforms();
+                Assert(!enemy.HasLineOfSightToPlayer(true), "Collider propio o raycast simple permitió ver a través de PuertaFalsa cerrada");
+                enemy.Tick(0.1f);
+                Assert(!enemy.SeesPlayer && enemy.State == RealidadEnemyState.Patrolling, "Detectó al jugador a través de PuertaFalsa cerrada");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(tempSelfCol);
+            }
+
+            // 4. Radio auditivo reducido un 30% (x0.70): caminar 4.41m, correr 9.45m, puerta 7.56m
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 180f);
+            enemy.StartHunting(0f);
+            game.PlayerPosition = new Vector3(0f, 0.8f, 0f); // Fuera de vista
+            enemy.AlertNoise(new Vector3(6.2f - 4.42f, 0.8f, 5.8f), 0.35f);
+            Assert(enemy.State == RealidadEnemyState.Patrolling, "Oyó pasos caminando a 4.42m (> 4.41m)");
+            enemy.AlertNoise(new Vector3(6.2f - 4.40f, 0.8f, 5.8f), 0.35f);
+            Assert(enemy.State == RealidadEnemyState.Investigating && enemy.LastTransitionReason == "Noise" && !enemy.SeesPlayer, "No investigó pasos caminando a 4.40m (< 4.41m)");
+
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 180f);
+            enemy.StartHunting(0f);
+            enemy.AlertNoise(new Vector3(6.2f - 9.46f, 0.8f, 5.8f), 0.75f);
+            Assert(enemy.State == RealidadEnemyState.Patrolling, "Oyó carrera a 9.46m (> 9.45m)");
+            enemy.AlertNoise(new Vector3(6.2f - 9.44f, 0.8f, 5.8f), 0.75f);
+            Assert(enemy.State == RealidadEnemyState.Investigating, "No investigó carrera a 9.44m (< 9.45m)");
+
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 180f);
+            enemy.StartHunting(0f);
+            enemy.AlertNoise(new Vector3(6.2f - 7.57f, 0.8f, 5.8f), 0.60f);
+            Assert(enemy.State == RealidadEnemyState.Patrolling, "Oyó puerta a 7.57m (> 7.56m)");
+            enemy.AlertNoise(new Vector3(6.2f - 7.55f, 0.8f, 5.8f), 0.60f);
+            Assert(enemy.State == RealidadEnemyState.Investigating, "No investigó puerta a 7.55m (< 7.56m)");
+
+            // 5. Reacción por error en puzzle de luces: solo en TryInteract -> Reset, snapshot fijo, +10% 5s sin apilar y sin borrar SlowTimer
+            puzzle.ResetSession();
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 90f); // De espaldas/lejos en Almacén
+            enemy.StartHunting(0f);
+            enemy.ApplySlow(12f, 0.9f);
+
+            // Acierto (Azul = 1) y botón final prematuro NO deben disparar cacería por error de luces
+            Aim(puzzle.Colors.Single(c => c.ColorId == P13PuzzleColor.Azul).Button.InteractionCollider.bounds.center);
+            Physics.SyncTransforms();
+            Assert(puzzle.TryInteract(game), "TryInteract en botón azul falló");
+            Assert(enemy.State == RealidadEnemyState.Patrolling && enemy.PuzzleErrorBoostTimer == 0f, "Acierto en puzzle disparó alerta de error");
+
+            Aim(puzzle.FinalButton.InteractionCollider.bounds.center);
+            Physics.SyncTransforms();
+            Assert(puzzle.TryInteract(game), "TryInteract en botón final prematuro falló");
+            Assert(enemy.State == RealidadEnemyState.Patrolling && enemy.PuzzleErrorBoostTimer == 0f, "Botón final prematuro disparó alerta de error");
+
+            // Error real de secuencia (Amarillo cuando tocaba Rojo=2) mediante TryInteract
+            Aim(puzzle.Colors.Single(c => c.ColorId == P13PuzzleColor.Amarillo).Button.InteractionCollider.bounds.center);
+            Vector3 errorSnapshot = game.PlayerPosition;
+            Physics.SyncTransforms();
+            Assert(puzzle.TryInteract(game), "TryInteract en botón amarillo erróneo falló");
+            Assert(puzzle.NextRequiredNumber == 1, "Error de secuencia no reinició el puzzle");
+            Assert(enemy.State == RealidadEnemyState.Hunting && enemy.LastTransitionReason == "ErrorLuces", "Error de luces no activó Hunting (ErrorLuces)");
+            Assert(Mathf.Approximately(enemy.PuzzleErrorBoostTimer, 5.0f), "Error de luces no activó boost de 5.0s");
+            Assert(enemy.SlowTimer > 11.5f, "Error de luces canceló indebidamente SlowTimer");
+            Assert(enemy.CurrentTargetPosition.HasValue && Vector3.Distance(enemy.CurrentTargetPosition.Value, errorSnapshot) < 0.01f, "Snapshot de error de luces incorrecto");
+
+            // Mover al jugador oculto a otro extremo y esconderlo: NO debe actualizarse al movimiento posterior ni a P13HidingSpot.LastKnownPosition
+            game.PlayerPosition = new Vector3(-6.5f, 0.8f, -6.0f);
+            P13HidingSpot.SetPlayerHidden(true, new Vector3(-6.5f, 0.8f, -6.0f));
+            enemy.Tick(0.5f);
+            float boostedSpeedOnce = enemy.LastCalculatedDesiredSpeed;
+            Assert(enemy.CurrentTargetPosition.HasValue && Vector3.Distance(enemy.CurrentTargetPosition.Value, errorSnapshot) < 0.05f,
+                "Fuga de posición o de P13HidingSpot.LastKnownPosition hacia memoria del enemigo");
+
+            // Segundo fallo consecutivo: refresca a 5.0s sin apilar 1.10 x 1.10
+            P13HidingSpot.SetPlayerHidden(false, Vector3.zero);
+            enemy.OnPuzzleLightError(errorSnapshot);
+            Assert(Mathf.Approximately(enemy.PuzzleErrorBoostTimer, 5.0f), "Segundo fallo no refrescó timer a 5.0s");
+            enemy.Tick(0.1f);
+            Assert(Mathf.Abs(enemy.LastCalculatedDesiredSpeed - boostedSpeedOnce) < 0.02f, "Multiplicador +10% se apiló exponencialmente");
+
+            // Pausa congela timer y detiene agente
+            float timerBeforePause = enemy.PuzzleErrorBoostTimer;
+            enemy.Pause(true);
+            enemy.Tick(1.0f);
+            Assert(Mathf.Approximately(enemy.PuzzleErrorBoostTimer, timerBeforePause) && enemy.Agent.isStopped, "Pausa no congeló boost o agente");
+            enemy.Pause(false);
+
+            // Expiración exacta tras superar 5.0s
+            for (int i = 0; i < 55; i++) enemy.Tick(0.1f);
+            Assert(enemy.PuzzleErrorBoostTimer == 0f, "Boost de 5s no expiró");
+            Assert(enemy.LastCalculatedDesiredSpeed < boostedSpeedOnce - 0.05f, "Velocidad no volvió a la normalidad tras expirar boost de 5s");
+
+            // Prioridad visual: si ya ve al jugador, un error de luces aplica boost pero NO desvía a snapshot viejo
+            PlaceEnemy(enemy, new Vector3(6.2f, 0.06f, 5.8f), 180f);
+            enemy.StartHunting(0f);
+            Vector3 liveSeenPos = new Vector3(6.2f, 0.8f, 3.6f);
+            game.PlayerPosition = liveSeenPos;
+            Physics.SyncTransforms();
+            enemy.Tick(0.1f);
+            Assert(enemy.SeesPlayer, "Precondición de visión directa no cumplida");
+            enemy.OnPuzzleLightError(new Vector3(-4.5f, 0.8f, 4.5f));
+            Assert(enemy.LastTransitionReason == "Vision+ErrorLucesBoost" && enemy.PuzzleErrorBoostTimer > 4.9f, "No priorizó visión con boost");
+            Assert(enemy.CurrentTargetPosition.HasValue && Vector3.Distance(enemy.CurrentTargetPosition.Value, liveSeenPos) < 0.05f, "Desvió objetivo visual hacia snapshot antiguo");
+
+            // 6. Realidad == 0: persecución jugable continua (x1.50), sin derrota automática y sin aplicar boost del puzzle
+            game.PlayerPosition = new Vector3(-6.2f, 0.8f, -5.8f); // Lejos del enemigo para que no haya captura física inmediata
+            game.IsRealityFrozen = false;
+            game.Sleep = 0f;
+            enemy.Tick(0.1f);
+            Assert(game.Phase == P13RealidadGame.GamePhase.Playing, "Realidad == 0 causó derrota automática sin contacto físico");
+            Assert(enemy.State == RealidadEnemyState.Hunting, "Realidad == 0 no activó Hunting permanente");
+            float exactSpeed = enemy.LastCalculatedDesiredSpeed;
+            float timerBeforeZeroError = enemy.PuzzleErrorBoostTimer;
+            enemy.PuzzleErrorBoostTimer = 0f;
+            enemy.OnPuzzleLightError(new Vector3(0f, 0.8f, 0f));
+            Assert(enemy.PuzzleErrorBoostTimer == 0f, "Realidad == 0 aceptó boost de error de luces");
+            enemy.Tick(0.1f);
+            Assert(Mathf.Abs(enemy.LastCalculatedDesiredSpeed - exactSpeed) < 0.01f, "Velocidad en Realidad == 0 fue alterada por boost residual");
+
+            // 7. Tres reinicios consecutivos sin fugas ni duplicados
+            for (int r = 0; r < 3; r++)
+            {
+                P13HidingSpot.SetPlayerHidden(true, new Vector3(1f, 0.8f, 1f));
+                game.StartGameSession();
+                Assert(!P13HidingSpot.IsPlayerHidden, "StartGameSession no limpió P13HidingSpot.IsPlayerHidden");
+                Assert(enemy.State == RealidadEnemyState.Dormant && !enemy.IsHunting && enemy.PuzzleErrorBoostTimer == 0f, "StartGameSession dejó estado residual en el enemigo");
+                Assert(!enemy.gameObject.activeSelf, "Enemigo debe iniciar inactivo tras StartGameSession");
+            }
+            int fallbackCount = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Count(go => go.name == "Zona_Almacen_Patrol_Fallback");
+            Assert(fallbackCount <= 1, "Se duplicaron objetos Zona_Almacen_Patrol_Fallback");
+
+            Debug.Log("[Test] Validación IA Guardia + Puzzle (Play Mode): " + _checks + " comprobaciones superadas sin errores.");
+        }
+
+        private static void PlaceEnemy(P13RealidadEnemy enemy, Vector3 pos, float yaw)
+        {
+            enemy.Position = pos;
+            enemy.Yaw = yaw;
+            if (enemy.Root != null)
+            {
+                enemy.Root.position = pos;
+                enemy.Root.rotation = Quaternion.Euler(0f, yaw, 0f);
+            }
+            if (enemy.Agent != null && enemy.Agent.isActiveAndEnabled && enemy.Agent.isOnNavMesh)
+            {
+                enemy.Agent.Warp(pos);
+                enemy.Agent.ResetPath();
+            }
         }
         public static void SetupRuntime()
         {
@@ -189,6 +432,7 @@ namespace Piso13.Editor
                     Assert(Quaternion.Angle(_closed, _puzzle.Door.Hinge.localRotation) < 0.01f, "Reset no cierra bisagra");
                     if (i < 2) _puzzle.PressColor(P13PuzzleColor.Azul);
                 }
+                ValidateGuardAndPuzzleAIRuntime();
                 Debug.Log("[Test] Runtime: " + _checks + " comprobaciones correctas; reinicios=3.");
                 return true;
             }

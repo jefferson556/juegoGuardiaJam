@@ -27,6 +27,13 @@ namespace Piso13.Realidad
             this.navigation = navigation;
         }
 
+        public void Reset()
+        {
+            Awareness = 0f;
+            lastEstimatedPosition = null;
+            pingTimer = 8.0f;
+        }
+
         /// <summary>
         /// Actualiza el estado de percepción del enemigo según la barra de Realidad/Sueño.
         /// </summary>

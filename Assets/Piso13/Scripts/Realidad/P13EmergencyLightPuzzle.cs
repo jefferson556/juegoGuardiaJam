@@ -142,7 +142,11 @@ namespace Piso13.Realidad
             else
             {
                 var result = PressColor(target.Color);
-                if (result == P13PuzzlePressResult.Reset) game.ShowNotification("Secuencia incorrecta. Las luces se reiniciaron.", 2f);
+                if (result == P13PuzzlePressResult.Reset)
+                {
+                    game.ShowNotification("Secuencia incorrecta. Las luces se reiniciaron.", 2f);
+                    if (game.Enemy != null) game.Enemy.OnPuzzleLightError(game.PlayerPosition);
+                }
                 else if (result == P13PuzzlePressResult.Complete) game.ShowNotification("Luces completas. Pulsa el botón rojo del panel.", 3f);
             }
             return true; // También consumir pulsaciones incorrectas o bloqueadas.

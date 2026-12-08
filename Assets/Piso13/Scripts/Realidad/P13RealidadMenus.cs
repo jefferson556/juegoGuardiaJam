@@ -108,6 +108,8 @@ namespace Piso13.Realidad
                 Game.enabled = false;
             else
                 resumeNextFrame = true;
+            if (Game.Enemy != null)
+                Game.Enemy.Pause(paused);
             Game.CursorLock(!paused);
         }
 
