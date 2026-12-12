@@ -188,6 +188,8 @@ namespace Piso13.Realidad
             // Pausa y pantalla de fin, con el mismo estilo que los menús del resto del juego
             Menus = GetComponent<P13RealidadMenus>() ?? gameObject.AddComponent<P13RealidadMenus>();
             Menus.Game = this;
+            var journal = GetComponent<P13NightJournal>() ?? gameObject.AddComponent<P13NightJournal>();
+            journal.Game = this;
 
             StartGameSession();
         }

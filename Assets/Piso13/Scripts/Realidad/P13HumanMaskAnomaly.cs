@@ -518,6 +518,7 @@ namespace Piso13.Realidad
             }
 
             IsReported = true;
+            Turno0313.NightJournal.RecordReality("Máscara Diablo Huma");
             HasSpawned = false;
             SetVisuals(false);
 

@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace Turno0313
 {
-    // The guard's logbook (Act 1). When the player correctly reports an anomaly that carries a digit of the
+    // The journal reader is available in both acts. The original code panel is kept for Act 1.
+    // When the player correctly reports an anomaly that carries a digit of the
     // alarm code, the digit is written down in its position, so nobody has to remember numbers or their order.
     // Tab / Select opens and closes it; next to the alarm keypad it shows by itself. The code lasts the whole
     // session, so the notes still count after a night reset; if the code changes (back from Act 2), they are
@@ -24,6 +25,7 @@ namespace Turno0313
         string codeNoted;
         AnomalyManager manager;
         GUIStyle title, code, line, hint;
+        readonly NightJournalView journal = new NightJournalView();
 
         void Awake() => Instance = this;
 
@@ -96,20 +98,30 @@ namespace Turno0313
         void Update()
         {
             Sync();
-            if (!InDream || MenuOpen)
+            if (MenuOpen || (SecurityMonitors.Instance && SecurityMonitors.Instance.IsOpen) || (NightCycle.Instance && NightCycle.Instance.Restarting))
             {
                 Open = false;
                 return;
             }
 
             if (GameInput.Notes.WasPressedThisFrame())
+            {
                 Open = !Open;
+                if (Open) journal.Latest();
+            }
+            if (Open) journal.Tick();
         }
 
         void OnGUI()
         {
-            if (!InDream || MenuOpen)
+            if (MenuOpen)
                 return;
+            if (Open && !(AlarmPanel.Instance && AlarmPanel.Instance.IsOpen))
+            {
+                journal.Draw(InDream ? CodeLine() : null);
+                return;
+            }
+            if (!InDream) return;
             var panel = AlarmPanel.Instance;
             bool besideKeypad = panel && panel.IsOpen;
             if (!Open && !besideKeypad)
