@@ -1,0 +1,22 @@
+{
+  "chair": {
+    "source": "reuniones.blend",
+    "original_component_vertices": 18109,
+    "face_partition_complete": true,
+    "move_metres_at_scene_scale": 0.84
+  },
+  "notebook": {
+    "cover_faces": 29071,
+    "pen_faces": 23556,
+    "opening_frames": [
+      1,
+      32
+    ],
+    "writing_frames": [
+      40,
+      174
+    ],
+    "fps": 30,
+    "physical_ink_characters": 72
+  }
+}

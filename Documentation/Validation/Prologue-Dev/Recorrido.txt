@@ -1,0 +1,14 @@
+PASS / Unity Play Mode
+2026-12-12T04:13:15.2871010Z
+PASS Original Centrum voice starts on E after ringtone stops; uniform 2D voice on Voices mixer; repeated E ignored
+PASS 39-second recording and complete dialogue finish before keys unlock; pause freezes voice/subtitles and resumes without restarting
+PASS Phone, keys, notebook and flashlight acquired with E; yellow border only on active objective
+PASS F toggles beam off/on; no flashlight before pickup, no blackout while stationary
+PASS Few steps toward room cut power once; all bulbs and ceiling lights off; closed door blocks passage
+PASS Keys open Blender-animated door and play downloaded opening sound once
+PASS Notebook keeps approved 70-degree reading view and restores 60-degree gameplay view
+PASS Chair, notebook persistence and reentry preserved after blackout
+PASS Full route completes through animated exit without runtime errors
+PASS Continue loads existing main-game scene with one listener and restored time/audio
+
+Movement: CharacterController.Move with scene collisions. E/F: queued Input System events. Audio playback state checked, not a listening test.

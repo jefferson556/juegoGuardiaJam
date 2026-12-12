@@ -1,0 +1,32 @@
+[
+  {
+    "path": "Assets/Piso13/Scenes/Piso13 Realidad.unity",
+    "sha256": "1ca265fb7d63b694fc94e3d98c521f24bca9636fb694ed6740325cc19a0fd9ef",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/Piso13/Scripts/Realidad/P13RealidadEnemy.cs",
+    "sha256": "0bf8faca23378733fb133711fc74eebc4da146c9ab2771c62b1de9c6fb52ffbc",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/Piso13/Scripts/Realidad/P13EmergencyLightPuzzle.cs",
+    "sha256": "a66828624c9f539bc60e1e7b4f93c17a756ae30d40bcd5d71f46fcc537c9d99b",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/Piso13/Scripts/Realidad/P13LockerHidingSpot.cs",
+    "sha256": "92a69d50a761e48f8d0e378421b648d7c87fd13888875a59757c72081104dfb8",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/Settings/PC_RPAsset.asset",
+    "sha256": "c31a6113283fd80364a862ca81604f89a422009549fd21ada5b2ca0b3bdb3cbe",
+    "unchanged": true
+  },
+  {
+    "path": "Assets/Settings/PC_Renderer.asset",
+    "sha256": "3d0b01d8ded3327263b6690be128a3de58d17c514943ae42fe743a3e084a9c79",
+    "unchanged": true
+  }
+]

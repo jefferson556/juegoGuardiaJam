@@ -51,6 +51,7 @@ namespace Piso13.Realidad
 
         void Update()
         {
+            if (Game && Game.Gdd && Game.Gdd.ConsumedInput) return;
             kit.Tick();
             if (kit.HandleOptionsBack()) return;
             if (onTitle)

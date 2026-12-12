@@ -1,0 +1,38 @@
+{
+  "Gabriel": {
+    "source": "/Users/mac/iCloud Drive (archivado)/Documents/Codex/2026-11-20/referenced-chatgpt-conversation-this-is-an/outputs/guardia prota.blend",
+    "vertices": 70628,
+    "dimensions": [
+      0.4240292012691498,
+      1.152551293373108,
+      0.2325408011674881
+    ]
+  },
+  "Reuniones": {
+    "source": "/Users/mac/iCloud Drive (archivado)/Documents/Codex/2026-11-20/referenced-chatgpt-conversation-this-is-an/outputs/reuniones.blend",
+    "vertices": 73413,
+    "dimensions": [
+      0.6063459515571594,
+      0.23531603813171387,
+      1.0693806409835815
+    ]
+  },
+  "Libreta": {
+    "source": "/Users/mac/iCloud Drive (archivado)/Documents/Codex/2026-11-20/referenced-chatgpt-conversation-this-is-an/outputs/libreta.blend",
+    "vertices": 78331,
+    "dimensions": [
+      0.7090772390365601,
+      0.12878543138504028,
+      1.000281810760498
+    ]
+  },
+  "Llaves": {
+    "source": "/Users/mac/Documents/Codex/2026-11-28/new-chat-2/work/Llaves_abiertas.blend",
+    "vertices": 74875,
+    "dimensions": [
+      0.8035751581192017,
+      1.0107601881027222,
+      0.54744952917099
+    ]
+  }
+}

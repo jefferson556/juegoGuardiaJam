@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Turno0313/Prologue/Prologo.unity
+    guid: db2ff3d2ced1a4a2fb290bcc9f5d54cc
+  - enabled: 1
     path: Assets/Turno0313/Scenes/Turno_Piso13.unity
     guid: cfc945d0502b08e42a80cefd6686b47f
   - enabled: 0

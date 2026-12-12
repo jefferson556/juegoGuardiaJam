@@ -2,7 +2,9 @@
     "name": "Turno0313.Editor",
     "rootNamespace": "Turno0313.EditorTools",
     "references": [
-        "Turno0313"
+        "Turno0313",
+        "Unity.InputSystem",
+        "Unity.Cinemachine"
     ],
     "includePlatforms": [
         "Editor"

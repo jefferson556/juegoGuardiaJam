@@ -90,7 +90,7 @@ namespace Piso13.Realidad
 
         void OnGUI()
         {
-            if (Game == null) return;
+            if (Game == null || (Game.Gdd && Game.Gdd.CircuitOpen)) return;
             Styles();
 
             // Matriz virtual responsiva 1152x720

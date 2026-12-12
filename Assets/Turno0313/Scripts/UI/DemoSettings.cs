@@ -77,7 +77,7 @@ namespace Turno0313
         static DemoSettingsRuntime instance;
         static AudioMixer mixer;
         static readonly Dictionary<string, AudioMixerGroup> groups = new Dictionary<string, AudioMixerGroup>();
-        UniversalRenderPipelineAsset originalPipeline, runtimePipeline;
+        [SerializeField, HideInInspector] UniversalRenderPipelineAsset originalPipeline, runtimePipeline;
         Volume volume;
         ColorAdjustments color;
         AudioSource previewEffect, previewRain;
@@ -97,15 +97,26 @@ namespace Turno0313
             originalPipeline = (QualitySettings.renderPipeline ? QualitySettings.renderPipeline : GraphicsSettings.defaultRenderPipeline) as UniversalRenderPipelineAsset;
             if (originalPipeline)
             {
-                runtimePipeline = Instantiate(originalPipeline);
-                QualitySettings.renderPipeline = runtimePipeline;
+                SelectScenePipeline();
             }
             volume = gameObject.AddComponent<Volume>(); volume.isGlobal = true; volume.priority = 100;
             volume.sharedProfile = ScriptableObject.CreateInstance<VolumeProfile>();
             color = volume.sharedProfile.Add<ColorAdjustments>(true);
             color.postExposure.overrideState = true;
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += SceneLoaded;
             GameInput.Enable(); Apply();
             if (PlayerPrefs.HasKey(DemoSettings.SaveKey)) DemoSettings.Current.ApplyDisplay();
+        }
+        void SceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) { SelectScenePipeline(); Apply(); }
+        void SelectScenePipeline()
+        {
+            if (!originalPipeline) return;
+            var asset = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Prologo"
+                ? Resources.Load<UniversalRenderPipelineAsset>("PrologueRendering/ProloguePipeline") : originalPipeline;
+            var previous = runtimePipeline;
+            runtimePipeline = Instantiate(asset ? asset : originalPipeline);
+            QualitySettings.renderPipeline = runtimePipeline;
+            if (previous) Destroy(previous);
         }
         public static void Route(AudioSource source, string channel)
         {
@@ -136,8 +147,9 @@ namespace Turno0313
             if (instance.color) instance.color.postExposure.value = s.brightness * 4;
             if (instance.runtimePipeline)
             {
-                instance.runtimePipeline.renderScale = s.priority == 0 ? .75f : 1;
-                instance.runtimePipeline.shadowDistance = s.priority == 0 ? 20 : s.priority == 1 ? 40 : 60;
+                bool prologue = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Prologo";
+                instance.runtimePipeline.renderScale = prologue ? .8f : s.priority == 0 ? .75f : 1;
+                instance.runtimePipeline.shadowDistance = prologue ? 20 : s.priority == 0 ? 20 : s.priority == 1 ? 40 : 60;
                 instance.runtimePipeline.mainLightShadowmapResolution = s.priority == 0 ? 1024 : s.priority == 1 ? 2048 : 4096;
             }
         }
@@ -178,6 +190,7 @@ namespace Turno0313
         }
         void OnDestroy()
         {
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded -= SceneLoaded;
             if (runtimePipeline) { QualitySettings.renderPipeline = originalPipeline; Destroy(runtimePipeline); }
             if (volume && volume.sharedProfile) Destroy(volume.sharedProfile);
             if (instance == this) instance = null;

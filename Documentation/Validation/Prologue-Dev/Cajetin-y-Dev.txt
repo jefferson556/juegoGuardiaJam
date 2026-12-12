@@ -1,0 +1,4 @@
+PASS
+2026-12-12T04:14:03.6318780Z
+Existing guard checks: 16; light/AI checks: 485; cable checks: 82
+Three real mouse drags; error/progress persistence; light-puzzle coexistence; ending unlock; scene restarts.

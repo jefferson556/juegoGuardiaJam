@@ -145,6 +145,9 @@ namespace Piso13.Realidad
         }
 
         // Componentes internos
+        public P13GddDirector Gdd { get; private set; }
+        public Light PuzzleFlashlight => flashlight;
+        public Transform FirstPersonHand => hand;
         Light flashlight;
         Light officeDoorLight;
         Transform hand;
@@ -245,6 +248,8 @@ namespace Piso13.Realidad
             coffeeTimerActive = false;
             coffeeHintShown = false;
 
+            Gdd = GetComponent<P13GddDirector>() ?? gameObject.AddComponent<P13GddDirector>();
+            Gdd.ResetSession(this);
             CursorLock(true);
 
             // Mensaje al despertar frente a la cama con duración exacta de 3 segundos
@@ -785,6 +790,7 @@ namespace Piso13.Realidad
 
         void Update()
         {
+            if (Gdd && Gdd.ConsumedInput) return;
             float dt = Mathf.Min(0.05f, Time.deltaTime);
 
             // =================================================================
@@ -1323,6 +1329,8 @@ namespace Piso13.Realidad
                         }
                     }
 
+                    if (!interacted && Gdd) interacted = Gdd.TryInteract();
+
                     // Puzzle: consumir una sola pulsación, incluso ante error o bloqueo.
                     if (!interacted && _sceneBindings != null && _sceneBindings.EmergencyPuzzle != null)
                     {
@@ -1490,6 +1498,9 @@ namespace Piso13.Realidad
                 CurrentInteractionPrompt = "";
                 return;
             }
+
+            var cablePrompt = Gdd ? Gdd.InteractionPrompt() : null;
+            if (cablePrompt != null) { CurrentInteractionPrompt = cablePrompt; return; }
 
             // Oportunidad de contestar el teléfono vintage por proximidad
             if (VintagePhone != null && VintagePhone.CanAnswer)
@@ -1936,7 +1947,8 @@ namespace Piso13.Realidad
 
         public void TriggerAllAnomaliesCompleted()
         {
-            if (EndingSequenceTriggered) return;
+            if (EndingSequenceTriggered || (Gdd && Gdd.CircuitOpen)) return;
+            if (Gdd && !Gdd.BlackoutCompleted && Gdd.StartBlackout()) return;
             EndingSequenceTriggered = true;
             endingPhoneTimer = 5.0f;
 

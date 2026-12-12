@@ -48,7 +48,13 @@ namespace Turno0313
             GameInput.Enable();
         }
 
-        void OnEnable() => CaptureCursor(controlEnabled);
+        void OnEnable()
+        {
+            // Script/domain reload recreates GameInput's static actions without
+            // rerunning Awake. Restore bindings before returning control.
+            GameInput.Enable();
+            CaptureCursor(controlEnabled);
+        }
 
         void OnDestroy()
         {

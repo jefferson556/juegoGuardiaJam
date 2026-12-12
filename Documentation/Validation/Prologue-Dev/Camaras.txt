@@ -1,0 +1,11 @@
+PASS / Unity Play Mode
+2026-12-12T04:10:47.9500180Z
+PASS Shot 1 at 60 degrees
+PASS Shot 2 at 30 degrees
+PASS Camera and cinematic timing pause/resume
+PASS Shot 3 at 45 degrees
+PASS Shot 4 at 35 degrees
+PASS Shot 5 at 60 degrees
+PASS First-person pose and FOV remain correct after the controller resumes updates
+PASS Uniform ringtone without Doppler across all five camera shots
+PASS E skips intro and preserves gameplay / no runtime errors

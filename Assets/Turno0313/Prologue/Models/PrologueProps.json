@@ -1,0 +1,9 @@
+{
+  "authoring": "Blender 4.1",
+  "door": "PuertaPrologo.blend",
+  "clip": "Puerta_Abrir",
+  "seconds": 1.4,
+  "bulbs": "FocoPrologo.blend",
+  "pickup": "LinternaMesaPrologo.blend",
+  "wood_texture": "Puerta_Veta.png"
+}

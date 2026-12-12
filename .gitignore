@@ -137,3 +137,6 @@ Desktop.ini
 # /.vsconfigProfilerCaptures/
 
 ProfilerCaptures/
+
+# Local Unity integration check reports and captures
+/BuildChecks/
