@@ -58,6 +58,8 @@ namespace Piso13.Editor
             Assert(bindings.Enemy != null && Mathf.Approximately(bindings.Enemy.hearingRadiusMultiplier, 0.70f), "Multiplicador auditivo por defecto debe ser 0.70");
             Assert(Mathf.Approximately(bindings.Enemy.PuzzleErrorBoostMultiplier, 1.10f), "Multiplicador de boost por error de luces debe ser 1.10");
             Assert(Mathf.Approximately(bindings.Enemy.MaxHearingDistance, 16f), "MaxHearingDistance de audio del enemigo no debe alterarse");
+            Assert(bindings.Clock != null && bindings.Clock.transform.Find("Clock_Pentagram_v2_Visual") != null, "Falta Clock_Pentagram_v2_Visual en Clock_Pentagram");
+            Assert(bindings.Clock.GetComponent<P13ClockHandsRotator>() != null, "Falta P13ClockHandsRotator en Clock_Pentagram");
             Debug.Log("[Test] Editor: " + _checks + " comprobaciones correctas.");
         }
 
@@ -201,7 +203,9 @@ namespace Piso13.Editor
 
             Aim(puzzle.FinalButton.InteractionCollider.bounds.center);
             Physics.SyncTransforms();
+            Assert(puzzle.GetPrompt(game) == "Debes resolver el puzzle para entrar", "Prompt del botón final sin resolver incorrecto");
             Assert(puzzle.TryInteract(game), "TryInteract en botón final prematuro falló");
+            Assert(game.NotificationMessage == "Debes resolver el puzzle para entrar", "Notificación al pulsar PanelLucesPasillo sin resolver incorrecta");
             Assert(enemy.State == RealidadEnemyState.Patrolling && enemy.PuzzleErrorBoostTimer == 0f, "Botón final prematuro disparó alerta de error");
 
             // Error real de secuencia (Amarillo cuando tocaba Rojo=2) mediante TryInteract
@@ -269,13 +273,57 @@ namespace Piso13.Editor
             enemy.Tick(0.1f);
             Assert(Mathf.Abs(enemy.LastCalculatedDesiredSpeed - exactSpeed) < 0.01f, "Velocidad en Realidad == 0 fue alterada por boost residual");
 
-            // 7. Tres reinicios consecutivos sin fugas ni duplicados
+            // 7. Patrullaje condicional: Zona_Almacen -> Realidad <50% (Patrulla_0..8) -> 4 anomalías (Patrulla_1..9) -> PuertaFalsa (Patrulla_7) -> Anomalía 5 (llamada final)
+            game.StartGameSession();
+            game.ShowModal = false;
+            game.ModalDismissed = true;
+            game.IsRealityFrozen = false;
+            game.Sleep = 80f;
+            enemy.gameObject.SetActive(true);
+            enemy.ApplySpawnPosition();
+            enemy.InitNavigation(game.World);
+            enemy.StartHunting(0f);
+            Assert(enemy.ActivePatrolMode == EnemyPatrolMode.AlmacenZone, "Patrulla inicial debe ser AlmacenZone");
+
+            // Realidad < 50% (antes de las 4 anomalías): cambia a Patrulla_0..8 sin Patrulla_7 (puerta cerrada)
+            game.Sleep = 45f;
+            enemy.Tick(0.1f);
+            Assert(enemy.ActivePatrolMode == EnemyPatrolMode.RealityBelow50Graph, "Con Realidad < 50% debe activar RealityBelow50Graph");
+            Assert(enemy.CurrentPatrolNodeIndex >= 0 && enemy.CurrentPatrolNodeIndex <= 8 && enemy.CurrentPatrolNodeIndex != 7,
+                "RealityBelow50Graph eligió nodo fuera de 0..8 o usó Patrulla_7 cerrada: " + enemy.CurrentPatrolNodeIndex);
+
+            // Al completar las 4 anomalías: notificación + Patrulla_1..9 sin disparar todavía la llamada final
+            game.Sleep = 80f;
+            game.OnFourAnomaliesCompleted();
+            Assert(game.FourAnomaliesCompleted && !game.EndingSequenceTriggered, "4 anomalías no deben disparar todavía la llamada final");
+            Assert(game.NotificationMessage == "Se puede acceder a un nuevo lugar", "Falta mensaje 'Se puede acceder a un nuevo lugar'");
+            Assert(enemy.ActivePatrolMode == EnemyPatrolMode.AllAnomaliesPatrol1To9, "Tras 4 anomalías debe activar AllAnomaliesPatrol1To9");
+            Assert(enemy.CurrentPatrolNodeIndex >= 1 && enemy.CurrentPatrolNodeIndex <= 9 && enemy.CurrentPatrolNodeIndex != 7,
+                "AllAnomaliesPatrol1To9 eligió nodo fuera de 1..9 o usó Patrulla_7 cerrada: " + enemy.CurrentPatrolNodeIndex);
+
+            // Resolver puzzle y abrir PuertaFalsa mediante TryInteract: el guardia se redirige a Patrulla_7
+            puzzle.ResetSession();
+            foreach (var c in new[] { P13PuzzleColor.Azul, P13PuzzleColor.Rojo, P13PuzzleColor.Amarillo, P13PuzzleColor.Verde })
+                puzzle.PressColor(c);
+            Aim(puzzle.FinalButton.InteractionCollider.bounds.center);
+            Physics.SyncTransforms();
+            Assert(puzzle.TryInteract(game), "TryInteract para abrir PuertaFalsa falló");
+            Assert(enemy.FalseDoorOpened && enemy.CurrentPatrolNodeIndex == 7 && enemy.LastTransitionReason == "FalseDoorPatrol7",
+                "Al abrir PuertaFalsa el guardia debe redirigirse a Patrulla_7");
+
+            // Gancho de la 5.ª anomalía: recién aquí se activa la llamada final de Elena
+            game.ReportFifthAnomaly();
+            Assert(game.FifthAnomalyReported && game.EndingSequenceTriggered, "ReportFifthAnomaly debe activar la secuencia final");
+
+            // 8. Tres reinicios consecutivos sin fugas ni duplicados
             for (int r = 0; r < 3; r++)
             {
                 P13HidingSpot.SetPlayerHidden(true, new Vector3(1f, 0.8f, 1f));
                 game.StartGameSession();
                 Assert(!P13HidingSpot.IsPlayerHidden, "StartGameSession no limpió P13HidingSpot.IsPlayerHidden");
-                Assert(enemy.State == RealidadEnemyState.Dormant && !enemy.IsHunting && enemy.PuzzleErrorBoostTimer == 0f, "StartGameSession dejó estado residual en el enemigo");
+                Assert(!game.FourAnomaliesCompleted && !game.FifthAnomalyReported && !game.EndingSequenceTriggered, "StartGameSession no limpió flags de anomalías");
+                Assert(enemy.State == RealidadEnemyState.Dormant && !enemy.IsHunting && enemy.PuzzleErrorBoostTimer == 0f && enemy.ActivePatrolMode == EnemyPatrolMode.AlmacenZone && !enemy.FalseDoorOpened,
+                    "StartGameSession dejó estado residual en el enemigo");
                 Assert(!enemy.gameObject.activeSelf, "Enemigo debe iniciar inactivo tras StartGameSession");
             }
             int fallbackCount = UnityEngine.Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Count(go => go.name == "Zona_Almacen_Patrol_Fallback");

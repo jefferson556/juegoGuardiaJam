@@ -35,10 +35,17 @@ Selecciona **PuertaFalsa → P13FalseDoor**: ángulo firmado, eje y duración ed
 El pivote es **PuertaFalsa_Pivot**; no modificar la pose cerrada desde Play.
 NavMesh usa el recurso independiente NavMesh-PuzzleDynamic.asset; el recurso anterior compartido con Recovery no fue sobrescrito.
 
-## Reacción del guardia ante errores y Realidad en cero
+## Reacción del guardia ante errores, progresión de patrulla y Realidad en cero
+- **Progresión de las 4 anomalías y 5.ª anomalía**: al reportar las 4 anomalías actuales aparece `"Se puede acceder a un nuevo lugar"` (la llamada final de Elena queda reservada para `ReportFifthAnomaly()` en la siguiente iteración). Si pulsas `BotonRojo_mesh` en `PanelLucesPasillo` antes de resolver las 4 luces aparece `"Debes resolver el puzzle para entrar"`.
+- **Patrullaje condicional del guardia**:
+  - Inicio (`< 4` anomalías y `Realidad >= 50 %`): `Zona_Almacen_Patrol` (`Punto1 ↔ Punto2 ↔ Punto3`, ida y vuelta).
+  - `Realidad < 50 %` (con `< 4` anomalías): grafo `Patrulla_0..8` (sin `Patrulla_7` mientras `PuertaFalsa` esté cerrada).
+  - Al completar las 4 anomalías: zonas `Patrulla_1..9` (sin `Patrulla_7` mientras `PuertaFalsa` esté cerrada).
+  - Al abrirse `PuertaFalsa`: se desbloquea `Patrulla_7` (sala Abandonada) y el guardia redirige su patrulla hacia `Patrulla_7`.
+- **Reloj Pentagrama v2**: `Clock_Pentagram` usa `Assets/Piso13/Resources/Models/Clock_Pentagram_v2.fbx` con materiales URP y manecillas giratorias compatibles en `P13ClockHandsRotator`.
 - **Error de color en el puzzle (`ErrorLuces`)**: equivocarse de botón de color durante la partida (no al acertar, ni al pulsar prematuramente `BotonRojo_mesh`, ni al reiniciar sesión) reinicia las luces y alerta al guardia con un **+10 % de velocidad durante 5 segundos** (`PuzzleErrorBoostMultiplier = 1.10`, sin apilarse si vuelves a fallar ni cancelar la ralentización de reportes válidos).
 - **Prioridad de persecución**: si el guardia no te está viendo, corre en modo cacería (`Hunting`) hacia la posición exacta donde cometiste el fallo (snapshot puntual, sin rastrear hacia dónde huyas o te escondas después). Si ya te estaba viendo directamente, mantiene la persecución visual activa con el +10 %.
-- **Visión frontal y oído cercano**: el guardia solo detecta visualmente dentro de su cono frontal con línea de visión 3D despejada (nunca de espaldas ni a través de paredes o puertas cerradas), y su radio para escuchar pisadas o puertas es un **30 % más cercano** (`hearingRadiusMultiplier = 0.70`, sin bajar el volumen de su audio).
+- **Visión frontal y oído cercano**: el guardia solo detecta visualmente dentro de su cono frontal con línea de visión 3D despejada (nunca de espaldas ni a través de paredes o puertas cerradas), y su radio para escuchar pisadas o puertas es un **30 % más cercano** (`hearingRadiusMultiplier = 0.70`, con atenuación `× 0.50` tras paredes sólidas y sin bajar el volumen de su audio).
 - **Barra de Realidad en 0 %**: llegar a `0` ya no provoca derrota instantánea; activa la persecución sobrenatural continua (`× 1.50` de velocidad y ubicación exacta permanente, ignorando desvíos o boosts adicionales del puzzle) hasta que logres escapar o te atrape por contacto físico.
 
 ## Verificación realizada

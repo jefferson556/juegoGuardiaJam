@@ -14,7 +14,7 @@ namespace Piso13.Realidad
         readonly P13RealidadGame game;
         readonly P13RealidadNavigation navigation;
 
-        float pingTimer = 0f;
+        float pingTimer = 8.0f;
         Vector3? lastEstimatedPosition;
 
         public float Awareness { get; private set; } = 0f;

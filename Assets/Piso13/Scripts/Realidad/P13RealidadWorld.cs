@@ -217,7 +217,35 @@ namespace Piso13.Realidad
             }
         }
 
-        public void UpdateLights(Vector3 observer, int budget, float multiplier, float brightness)
+        public const float OfficeDoorSlideSpeed = 3.6f;
+
+        public void SnapOfficeDoor()
+        {
+            if (OfficeDoor == null) return;
+            if (Scene != null)
+            {
+                var endpoint = DoorClosed ? Scene.DoorClosed : Scene.DoorOpen;
+                if (endpoint != null) OfficeDoor.SetPositionAndRotation(endpoint.position, endpoint.rotation);
+                SyncOfficeDoorObstacle();
+            }
+            else
+            {
+                OfficeDoor.localPosition = new Vector3(DoorClosed ? 0f : 1.85f, 1.35f, -3f);
+            }
+        }
+
+        void SyncOfficeDoorObstacle()
+        {
+            if (Scene == null) return;
+            var doorObstacle = Scene.OfKind(P13RealidadSpatialAuthoring.SpatialKind.OfficeDoorObstacle).FirstOrDefault();
+            if (doorObstacle != null)
+            {
+                var col = doorObstacle.GetComponent<Collider>();
+                if (col != null) col.enabled = DoorClosed;
+            }
+        }
+
+        public void UpdateLights(Vector3 observer, int budget, float multiplier, float brightness, float dt = -1f)
         {
             int count = Lights.Count;
             if (count > 0)
@@ -247,20 +275,29 @@ namespace Piso13.Realidad
 
             if (OfficeDoor != null)
             {
+                float step = (dt >= 0f ? dt : Time.deltaTime) * OfficeDoorSlideSpeed;
                 if (Scene != null)
                 {
                     var endpoint = DoorClosed ? Scene.DoorClosed : Scene.DoorOpen;
-                    OfficeDoor.SetPositionAndRotation(endpoint.position, endpoint.rotation);
-
-                    // Sincronizar el collider físico de BloqueoPuerta con el estado de la puerta
-                    var doorObstacle = Scene.OfKind(P13RealidadSpatialAuthoring.SpatialKind.OfficeDoorObstacle).FirstOrDefault();
-                    if (doorObstacle != null)
+                    if (endpoint != null)
                     {
-                        var col = doorObstacle.GetComponent<Collider>();
-                        if (col != null) col.enabled = DoorClosed;
+                        if (step > 0f)
+                        {
+                            OfficeDoor.position = Vector3.MoveTowards(OfficeDoor.position, endpoint.position, step);
+                            OfficeDoor.rotation = Quaternion.RotateTowards(OfficeDoor.rotation, endpoint.rotation, 180f * (dt >= 0f ? dt : Time.deltaTime));
+                        }
+                        else
+                        {
+                            OfficeDoor.SetPositionAndRotation(endpoint.position, endpoint.rotation);
+                        }
                     }
+                    SyncOfficeDoorObstacle();
                 }
-                else OfficeDoor.localPosition = new Vector3(DoorClosed ? 0 : 1.85f, 1.35f, -3);
+                else
+                {
+                    var targetLocal = new Vector3(DoorClosed ? 0f : 1.85f, 1.35f, -3f);
+                    OfficeDoor.localPosition = step > 0f ? Vector3.MoveTowards(OfficeDoor.localPosition, targetLocal, step) : targetLocal;
+                }
             }
         }
     }

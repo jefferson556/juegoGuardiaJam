@@ -44,7 +44,6 @@ namespace Turno0313
             Interact.AddBinding("<Gamepad>/buttonSouth");
 
             Report.AddBinding("<Keyboard>/r");
-            Report.AddBinding("<Mouse>/rightButton");
             Report.AddBinding("<Gamepad>/buttonNorth");
 
             Flashlight.AddBinding("<Keyboard>/f");

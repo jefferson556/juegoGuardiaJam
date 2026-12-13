@@ -83,6 +83,8 @@ namespace Piso13.Realidad
         [Header("Progresión de Anomalías")]
         public bool CoffeeAnomalyReported = false;
         public bool ClockPentagramReported = false;
+        public bool FourAnomaliesCompleted = false;
+        public bool FifthAnomalyReported = false;
         float coffeeDrinkTimer = 0f;
         bool coffeeTimerActive = false;
         bool coffeeHintShown = false;
@@ -244,6 +246,8 @@ namespace Piso13.Realidad
             DoorShake = 0f;
             CoffeeAnomalyReported = false;
             ClockPentagramReported = false;
+            FourAnomaliesCompleted = false;
+            FifthAnomalyReported = false;
             coffeeDrinkTimer = 0f;
             coffeeTimerActive = false;
             coffeeHintShown = false;
@@ -273,6 +277,7 @@ namespace Piso13.Realidad
             if (World == null) World = new P13RealidadWorld(_sceneBindings);
             Data = World.Data;
             World.DoorClosed = false; World.Revision++;
+            World.SnapOfficeDoor();
             View = _sceneBindings.View; flashlight = _sceneBindings.Flashlight; hand = _sceneBindings.Hand;
             PlayerPosition = _sceneBindings.PlayerSpawn.position;
             Yaw = _sceneBindings.PlayerSpawn.eulerAngles.y; Pitch = 0f; EyeHeight = 1.65f;
@@ -1010,10 +1015,10 @@ namespace Piso13.Realidad
                 HumanMaskAnomaly.Tick(dt);
             }
 
-            // Actualizar luces dinámicas con observador en la posición del jugador/cámara
+            // Actualizar luces dinámicas y deslizamiento suave de la puerta corrediza de oficina
             if (World != null && View != null)
             {
-                World.UpdateLights(View.transform.position, 6, 1, 1f);
+                World.UpdateLights(View.transform.position, 6, 1, 1f, dt);
             }
         }
 
@@ -1087,6 +1092,10 @@ namespace Piso13.Realidad
             toggleCCTV = Turno0313.GameInput.Cameras.WasPressedThisFrame();
             toggleInteract = Turno0313.GameInput.Interact.WasPressedThisFrame();
             toggleReport = Turno0313.GameInput.Report.WasPressedThisFrame();
+            if (toggleReport && mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame) && (kb == null || !kb.rKey.wasPressedThisFrame))
+            {
+                toggleReport = false;
+            }
             toggleCrouch = Turno0313.GameInput.Crouch.WasPressedThisFrame();
             sprint = Turno0313.GameInput.Run.IsPressed();
             var movement = Turno0313.GameInput.Move.ReadValue<Vector2>();
@@ -1445,20 +1454,43 @@ namespace Piso13.Realidad
             return false;
         }
 
+        bool CanInteractOfficeDoor(out Vector3 doorCenter)
+        {
+            doorCenter = (_sceneBindings != null && _sceneBindings.DoorClosed != null)
+                ? _sceneBindings.DoorClosed.position
+                : P13RealidadRules.RK(0, 1.35f, 3f);
+
+            if (World == null || View == null) return false;
+
+            // Distancia horizontal acotada al umbral de la puerta (no desde cualquier lugar de la oficina)
+            float flatDist = Vector2.Distance(new Vector2(PlayerPosition.x, PlayerPosition.z), new Vector2(doorCenter.x, doorCenter.z));
+            if (flatDist > 2.0f) return false;
+
+            // Exigir que el jugador esté mirando hacia el vano/puerta corrediza
+            Vector3 toDoor = doorCenter - View.transform.position;
+            if (toDoor.sqrMagnitude < 0.001f) return false;
+            return Vector3.Dot(View.transform.forward, toDoor.normalized) >= 0.65f;
+        }
+
         void InteractDoor()
         {
-            var doorPoint = _sceneBindings != null ? _sceneBindings.DoorInteraction.position : P13RealidadRules.RK(0, 0.8f, 2.35f);
-            float distToDoor = Vector3.Distance(PlayerPosition, doorPoint);
-            if (World != null && distToDoor < 2.5f)
+            Vector3 doorCenter;
+            if (!CanInteractOfficeDoor(out doorCenter)) return;
+
+            // Evitar cerrar la puerta encima del jugador en medio del marco
+            if (!World.DoorClosed && Data != null && Data.officeDoor.Overlaps(PlayerPosition, 0.34f))
             {
-                World.DoorClosed = !World.DoorClosed;
-                World.Revision++;
-                Audio.Spatial(World.DoorClosed ? "P13_Door_Latch" : "P13_Door_Open", doorPoint, 0.5f);
-                ShowNotification(World.DoorClosed ? "Puerta cerrada." : "Puerta abierta.");
-                if (Enemy != null)
-                {
-                    Enemy.AlertNoise(doorPoint, 0.6f);
-                }
+                ShowNotification("Apártate del marco para cerrar la puerta.", 2.0f);
+                return;
+            }
+
+            World.DoorClosed = !World.DoorClosed;
+            World.Revision++;
+            Audio.Spatial(World.DoorClosed ? "P13_Door_Latch" : "P13_Door_Open", doorCenter, 0.5f);
+            ShowNotification(World.DoorClosed ? "Puerta cerrada." : "Puerta abierta.");
+            if (Enemy != null)
+            {
+                Enemy.AlertNoise(doorCenter, 0.6f);
             }
         }
 
@@ -1611,6 +1643,13 @@ namespace Piso13.Realidad
                         return;
                     }
                 }
+            }
+
+            Vector3 officeDoorCenter;
+            if (CanInteractOfficeDoor(out officeDoorCenter))
+            {
+                CurrentInteractionPrompt = World.DoorClosed ? "[E] Abrir puerta de oficina" : "[E] Cerrar puerta de oficina";
+                return;
             }
 
             CurrentInteractionPrompt = "";
@@ -1942,8 +1981,47 @@ namespace Piso13.Realidad
         }
 
         // =====================================================================
-        // MÉTODOS DE LA SECUENCIA FINAL DE LA DEMO
+        // MÉTODOS DE PROGRESIÓN Y SECUENCIA FINAL DE LA DEMO
         // =====================================================================
+
+        /// <summary>
+        /// Se ejecuta al completar las 4 anomalías iniciales: avisa del nuevo acceso
+        /// y amplía la patrulla del guardia a Patrulla_1..9 sin activar aún la llamada final.
+        /// </summary>
+        public void OnFourAnomaliesCompleted()
+        {
+            if (FourAnomaliesCompleted) return;
+            FourAnomaliesCompleted = true;
+            ShowNotification("Se puede acceder a un nuevo lugar", 4.5f);
+
+            if (Enemy != null)
+            {
+                Enemy.OnFourAnomaliesCompleted();
+            }
+
+            Debug.Log("[RealidadGame] 4 anomalías completadas: se puede acceder a un nuevo lugar (patrulla ampliada a Patrulla_1..9).");
+        }
+
+        /// <summary>
+        /// Notifica al guardia cuando PuertaFalsa se abre para redirigir su patrulla a Patrulla_7.
+        /// </summary>
+        public void OnFalseDoorOpened()
+        {
+            if (Enemy != null)
+            {
+                Enemy.OnFalseDoorOpened();
+            }
+        }
+
+        /// <summary>
+        /// Gancho para la 5.ª anomalía (siguiente iteración): activa la llamada final de Elena y el cierre.
+        /// </summary>
+        public void ReportFifthAnomaly()
+        {
+            if (FifthAnomalyReported) return;
+            FifthAnomalyReported = true;
+            TriggerAllAnomaliesCompleted();
+        }
 
         public void TriggerAllAnomaliesCompleted()
         {
@@ -1958,7 +2036,7 @@ namespace Piso13.Realidad
                 Enemy.ReturnToSpawnPeaceful();
             }
 
-            Debug.Log("[RealidadGame] ¡Todas las anomalías reportadas! El enemigo regresa al spawn. Temporizador de 5s iniciado.");
+            Debug.Log("[RealidadGame] Anomalía final reportada. El enemigo regresa al spawn y comienza el temporizador de 5s para la llamada.");
         }
 
         public void OnEndingCallAnswered()
@@ -2125,7 +2203,8 @@ namespace Piso13.Realidad
                     }
                 }
 
-                var clockPrefab = Resources.Load<GameObject>("Models/Clock_Pentagram");
+                var clockPrefab = Resources.Load<GameObject>("Models/Clock_Pentagram_v2");
+                if (clockPrefab == null) clockPrefab = Resources.Load<GameObject>("Models/Clock_Pentagram");
                 if (clockPrefab != null)
                 {
                     var clockGo = Instantiate(clockPrefab);

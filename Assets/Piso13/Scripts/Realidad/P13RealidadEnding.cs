@@ -51,6 +51,14 @@ namespace Piso13.Realidad
                 return;
             checkTimer = 0.25f;
 
+            EvaluateProgress();
+        }
+
+        public void EvaluateProgress()
+        {
+            if (Game == null || Game.Phase != P13RealidadGame.GamePhase.Playing)
+                return;
+
             var reported = Reported();
             int found = 0;
             foreach (bool done in reported)
@@ -60,12 +68,14 @@ namespace Piso13.Realidad
             Found = found;
             Total = reported.Length;
 
-            if (found == reported.Length)
+            if (found == reported.Length && !Game.FourAnomaliesCompleted)
             {
-                if (Game != null && !Game.EndingSequenceTriggered)
-                {
-                    Game.TriggerAllAnomaliesCompleted();
-                }
+                Game.OnFourAnomaliesCompleted();
+            }
+
+            if (Game.FifthAnomalyReported && !Game.EndingSequenceTriggered)
+            {
+                Game.TriggerAllAnomaliesCompleted();
             }
         }
 

@@ -16,6 +16,13 @@ namespace Piso13.Realidad
         Retreating     // Retirándose de la puerta cerrada hacia el pasillo
     }
 
+    public enum EnemyPatrolMode
+    {
+        AlmacenZone,           // Inicio (<4 anomalías y Realidad >= 50%): Zona_Almacen_Patrol (Punto1..3)
+        RealityBelow50Graph,   // Realidad < 50% (con <4 anomalías): grafo Patrulla_0..8
+        AllAnomaliesPatrol1To9 // 4 anomalías completadas: zonas Patrulla_1..9
+    }
+
     public sealed class P13RealidadEnemy : MonoBehaviour
     {
         public P13RealidadGame Game;
@@ -152,6 +159,9 @@ namespace Piso13.Realidad
         bool isPaused = false;
         bool _warnedInvalidWaypoints = false;
         int _patrolDirection = 1;
+        bool _fourAnomaliesCompleted = false;
+        bool _falseDoorOpened = false;
+        bool _pendingPatrol7Visit = false;
 
         public string LastTransitionReason { get; private set; } = "Init";
         public Vector3? CurrentTargetPosition => memory;
@@ -160,6 +170,9 @@ namespace Piso13.Realidad
         public float StartupDelayRemaining => startupDelayTimer;
         public bool IsPaused => isPaused;
         public float LastCalculatedDesiredSpeed { get; private set; } = 0f;
+        public EnemyPatrolMode ActivePatrolMode { get; private set; } = EnemyPatrolMode.AlmacenZone;
+        public int CurrentPatrolNodeIndex => destination;
+        public bool FalseDoorOpened => _falseDoorOpened;
         [field: SerializeField] public Vector3 SightEye { get; private set; }
         [field: SerializeField] public Vector3 SightHead { get; private set; }
         [field: SerializeField] public Vector3 SightTorso { get; private set; }
@@ -475,6 +488,8 @@ namespace Piso13.Realidad
             clock = 0f; confidence = 0f; Alert = 0f; Speed = 0f; SeesPlayer = false;
             lastSeen = -999f; lastHeard = -999f; lastHuntStimulusTime = -999f; doorTimer = 0f; investigateWaitTimer = 0f;
             startupDelayTimer = 0f; decisionTimer = 0f; waypointWaitTimer = 0f; currentWaypointIndex = 0; _patrolDirection = 1;
+            _fourAnomaliesCompleted = false; _falseDoorOpened = false; _pendingPatrol7Visit = false;
+            ActivePatrolMode = EnemyPatrolMode.AlmacenZone;
             _cachedLineOfSight = false;
             SightEye = SightHead = SightTorso = Vector3.zero;
             SightHeadClear = SightTorsoClear = false;
@@ -843,38 +858,118 @@ namespace Piso13.Realidad
         Vector3 _lastRouteGoal;
         float _lastRouteTime = -999f;
 
-        void PickNextDestination()
+        public void OnFourAnomaliesCompleted()
         {
-            if (PatrolWaypoints == null || PatrolWaypoints.Length == 0)
+            _fourAnomaliesCompleted = true;
+            ActivePatrolMode = EnemyPatrolMode.AllAnomaliesPatrol1To9;
+            if (gameObject.activeInHierarchy && IsHunting && State == RealidadEnemyState.Patrolling && startupDelayTimer <= 0f && !isPaused && !_pendingPatrol7Visit)
             {
-                AutoDetectPatrolPoints();
+                waypointWaitTimer = 0f;
+                PickNextDestination();
+            }
+        }
+
+        public void OnFalseDoorOpened()
+        {
+            _falseDoorOpened = true;
+            _pendingPatrol7Visit = true;
+
+            if (!gameObject.activeInHierarchy || !IsHunting || State == RealidadEnemyState.Dormant || DisableProximityCapture || startupDelayTimer > 0f || isPaused)
+            {
+                return;
             }
 
-            if (PatrolWaypoints != null && PatrolWaypoints.Length > 0)
+            bool exactTracking = (Game != null && Game.Sleep <= 0f) || (perception != null && perception.IsExactTracking);
+            if (exactTracking || SeesPlayer || State == RealidadEnemyState.AtDoor || State == RealidadEnemyState.Retreating)
             {
-                int count = PatrolWaypoints.Length;
-                for (int attempt = 0; attempt < count; attempt++)
+                return;
+            }
+
+            RouteToPatrolNode7Now();
+        }
+
+        void RouteToPatrolNode7Now()
+        {
+            var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
+            if (destinations == null || destinations.Length <= 7) return;
+
+            _pendingPatrol7Visit = false;
+            waypointWaitTimer = 0f;
+            memory = null;
+            State = RealidadEnemyState.Patrolling;
+            LastTransitionReason = "FalseDoorPatrol7";
+            destination = 7;
+            RouteTo(destinations[7], true);
+            Debug.Log("[RealidadEnemy] PuertaFalsa abierta: redirigiendo patrulla hacia Patrulla_7.");
+        }
+
+        EnemyPatrolMode EvaluateDesiredPatrolMode()
+        {
+            if (_fourAnomaliesCompleted || (Game != null && Game.FourAnomaliesCompleted))
+                return EnemyPatrolMode.AllAnomaliesPatrol1To9;
+            if (Game != null && Game.Sleep < 50f)
+                return EnemyPatrolMode.RealityBelow50Graph;
+            return EnemyPatrolMode.AlmacenZone;
+        }
+
+        bool IsPatrolNodeReachable(Vector3 pos, out Vector3 sampledPos)
+        {
+            sampledPos = pos;
+            if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+            {
+                NavMeshHit hit;
+                if (!NavMesh.SamplePosition(pos, out hit, 2.5f, NavMesh.AllAreas))
+                    return false;
+                var testPath = new NavMeshPath();
+                if (!Agent.CalculatePath(hit.position, testPath) || testPath.status == NavMeshPathStatus.PathInvalid)
+                    return false;
+                sampledPos = hit.position;
+            }
+            return true;
+        }
+
+        void PickNextDestination()
+        {
+            var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
+            var neighbors = _patrolNeighbors ?? P13RealidadEnemy.neighbors;
+
+            // 1. Si PuertaFalsa acaba de abrirse, priorizar visita inmediata a Patrulla_7
+            if (_pendingPatrol7Visit && _falseDoorOpened && destinations != null && destinations.Length > 7)
+            {
+                Vector3 p7Pos;
+                if (IsPatrolNodeReachable(destinations[7], out p7Pos))
                 {
-                    int idx = (currentWaypointIndex + attempt) % count;
-                    Transform wp = PatrolWaypoints[idx];
-                    if (wp == null) continue;
+                    _pendingPatrol7Visit = false;
+                    destination = 7;
+                    waypointWaitTimer = 0f;
+                    LastTransitionReason = "FalseDoorPatrol7";
+                    RouteTo(p7Pos, true);
+                    return;
+                }
+            }
 
-                    Vector3 targetPos = wp.position;
-                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
+            // 2. Actualizar modo de patrullaje según condiciones (Realidad < 50% o 4 anomalías completadas)
+            ActivePatrolMode = EvaluateDesiredPatrolMode();
+
+            // 3. Modo inicial: Zona_Almacen_Patrol (Punto1 <-> Punto2 <-> Punto3)
+            if (ActivePatrolMode == EnemyPatrolMode.AlmacenZone)
+            {
+                if (PatrolWaypoints == null || PatrolWaypoints.Length == 0)
+                {
+                    AutoDetectPatrolPoints();
+                }
+
+                if (PatrolWaypoints != null && PatrolWaypoints.Length > 0)
+                {
+                    int count = PatrolWaypoints.Length;
+                    for (int attempt = 0; attempt < count; attempt++)
                     {
-                        NavMeshHit hit;
-                        if (!NavMesh.SamplePosition(wp.position, out hit, 2.5f, NavMesh.AllAreas))
-                        {
-                            if (!_warnedInvalidWaypoints)
-                            {
-                                _warnedInvalidWaypoints = true;
-                                Debug.LogWarning($"[RealidadEnemy] Waypoint '{wp.name}' fuera del NavMesh; omitiendo puntos inválidos.");
-                            }
-                            continue;
-                        }
+                        int idx = (currentWaypointIndex + attempt) % count;
+                        Transform wp = PatrolWaypoints[idx];
+                        if (wp == null) continue;
 
-                        var testPath = new NavMeshPath();
-                        if (!Agent.CalculatePath(hit.position, testPath) || testPath.status == NavMeshPathStatus.PathInvalid)
+                        Vector3 targetPos;
+                        if (!IsPatrolNodeReachable(wp.position, out targetPos))
                         {
                             if (!_warnedInvalidWaypoints)
                             {
@@ -883,57 +978,56 @@ namespace Piso13.Realidad
                             }
                             continue;
                         }
-                        targetPos = hit.position;
+
+                        if (count <= 1)
+                        {
+                            currentWaypointIndex = 0;
+                        }
+                        else if (count == 2)
+                        {
+                            currentWaypointIndex = (idx + 1) % 2;
+                        }
+                        else
+                        {
+                            // Patrullaje ida y vuelta (ej. Punto1 -> Punto2 -> Punto3 -> Punto2 -> Punto1)
+                            // para que el guardia no corte diagonalmente por la Oficina entre Punto3 y Punto1
+                            int nextIdx = idx + _patrolDirection;
+                            if (nextIdx >= count)
+                            {
+                                _patrolDirection = -1;
+                                nextIdx = count - 2;
+                            }
+                            else if (nextIdx < 0)
+                            {
+                                _patrolDirection = 1;
+                                nextIdx = 1;
+                            }
+                            currentWaypointIndex = nextIdx;
+                        }
+                        waypointWaitTimer = 0f;
+                        RouteTo(targetPos, true);
+                        return;
                     }
 
-                    if (count <= 1)
+                    // Si todos los waypoints configurados son inválidos, permanecer en espera segura sin ir hacia el jugador
+                    if (!_warnedInvalidWaypoints)
                     {
-                        currentWaypointIndex = 0;
+                        _warnedInvalidWaypoints = true;
+                        Debug.LogWarning("[RealidadEnemy] Ningún waypoint de patrulla tiene ruta válida en NavMesh. Espera segura activada.");
                     }
-                    else if (count == 2)
+                    if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
-                        currentWaypointIndex = (idx + 1) % 2;
+                        Agent.ResetPath();
+                        Agent.isStopped = true;
                     }
-                    else
-                    {
-                        // Patrullaje ida y vuelta (ej. Punto1 -> Punto2 -> Punto3 -> Punto2 -> Punto1)
-                        // para que el guardia no corte diagonalmente por la Oficina entre Punto3 y Punto1
-                        int nextIdx = idx + _patrolDirection;
-                        if (nextIdx >= count)
-                        {
-                            _patrolDirection = -1;
-                            nextIdx = count - 2;
-                        }
-                        else if (nextIdx < 0)
-                        {
-                            _patrolDirection = 1;
-                            nextIdx = 1;
-                        }
-                        currentWaypointIndex = nextIdx;
-                    }
-                    waypointWaitTimer = 0f;
-                    RouteTo(targetPos, true);
+                    waypointWaitTimer = Mathf.Max(patrolWaitMin, 1.0f);
                     return;
                 }
-
-                // Si todos los waypoints configurados son inválidos, permanecer en espera segura sin ir hacia el jugador
-                if (!_warnedInvalidWaypoints)
-                {
-                    _warnedInvalidWaypoints = true;
-                    Debug.LogWarning("[RealidadEnemy] Ningún waypoint de patrulla tiene ruta válida en NavMesh. Espera segura activada.");
-                }
-                if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
-                {
-                    Agent.ResetPath();
-                    Agent.isStopped = true;
-                }
-                waypointWaitTimer = Mathf.Max(patrolWaitMin, 1.0f);
-                return;
             }
 
-            var destinations = _patrolDestinations ?? P13RealidadEnemy.destinations;
-            var neighbors = _patrolNeighbors ?? P13RealidadEnemy.neighbors;
+            // 4. Modo grafo: Patrulla_0..8 (Realidad < 50%) o Patrulla_1..9 (4 anomalías completadas)
             if (navigator == null && (Agent == null || !Agent.isOnNavMesh)) return;
+            if (destinations == null || destinations.Length == 0) return;
 
             if (HasActiveEvent && EventTimer > 0)
             {
@@ -941,23 +1035,48 @@ namespace Piso13.Realidad
                 return;
             }
 
-            int next = -1;
-            if (neighbors != null && location >= 0 && location < neighbors.Length)
+            int minNode = ActivePatrolMode == EnemyPatrolMode.AllAnomaliesPatrol1To9 ? 1 : 0;
+            int maxNode = ActivePatrolMode == EnemyPatrolMode.AllAnomaliesPatrol1To9
+                ? Mathf.Min(9, destinations.Length - 1)
+                : Mathf.Min(8, destinations.Length - 1);
+
+            var candidates = new List<int>();
+            if (neighbors != null && location >= 0 && location < neighbors.Length && neighbors[location] != null)
             {
-                var choices = new List<int>(neighbors[location]);
-                if (choices.Count > 0)
+                foreach (int n in neighbors[location])
                 {
-                    next = choices[UnityEngine.Random.Range(0, choices.Count)];
+                    if (n < minNode || n > maxNode) continue;
+                    if (n == 7 && !_falseDoorOpened) continue;
+                    if (n != location) candidates.Add(n);
                 }
             }
 
-            if (next < 0)
+            // Si los vecinos directos no tienen nodos válidos en el rango actual, usar todos los nodos permitidos del rango
+            if (candidates.Count == 0)
             {
-                next = UnityEngine.Random.Range(0, destinations.Length);
+                for (int i = minNode; i <= maxNode; i++)
+                {
+                    if (i == 7 && !_falseDoorOpened) continue;
+                    if (i != location) candidates.Add(i);
+                }
             }
 
-            destination = next;
-            RouteTo(destinations[destination], true);
+            // Elegir un candidato alcanzable en NavMesh
+            while (candidates.Count > 0)
+            {
+                int pick = UnityEngine.Random.Range(0, candidates.Count);
+                int nodeIdx = candidates[pick];
+                candidates.RemoveAt(pick);
+
+                Vector3 targetPos;
+                if (IsPatrolNodeReachable(destinations[nodeIdx], out targetPos))
+                {
+                    destination = nodeIdx;
+                    waypointWaitTimer = 0f;
+                    RouteTo(targetPos, true);
+                    return;
+                }
+            }
         }
 
         public void RouteTo(Vector3 goal, bool force = false)
@@ -1427,6 +1546,11 @@ namespace Piso13.Realidad
                 return;
             }
 
+            // Sincronizar modo de patrullaje activo con el estado actual (Realidad < 50% / 4 anomalías)
+            EnemyPatrolMode desiredPatrolMode = EvaluateDesiredPatrolMode();
+            bool patrolModeChanged = desiredPatrolMode != ActivePatrolMode;
+            ActivePatrolMode = desiredPatrolMode;
+
             // =================================================================
             // LÓGICA DE DESTINO SEGÚN ESTADO
             // =================================================================
@@ -1582,6 +1706,12 @@ namespace Piso13.Realidad
             }
             else if (State == RealidadEnemyState.Patrolling)
             {
+                if (patrolModeChanged)
+                {
+                    waypointWaitTimer = 0f;
+                    PickNextDestination();
+                }
+
                 if (waypointWaitTimer > 0f)
                 {
                     if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)

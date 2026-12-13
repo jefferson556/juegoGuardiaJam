@@ -136,8 +136,8 @@ namespace Piso13.Realidad
             if (target == null) return false;
             if (target.IsFinalButton)
             {
-                if (!IsComplete) game.ShowNotification("Completa las cuatro luces primero.", 2f);
-                else TryOpenDoor(game.Audio);
+                if (!IsComplete) game.ShowNotification("Debes resolver el puzzle para entrar", 2.5f);
+                else if (TryOpenDoor(game.Audio)) game.OnFalseDoorOpened();
             }
             else
             {
@@ -156,7 +156,7 @@ namespace Piso13.Realidad
             if (!CanInteract(game)) return null;
             var target = GetTarget(game.View);
             if (target == null) return null;
-            if (target.IsFinalButton) return !IsComplete ? "Completa las cuatro luces primero" : (_door.IsOpen || _door.IsOpening ? "Puerta falsa activada" : "[E] Abrir puerta falsa");
+            if (target.IsFinalButton) return !IsComplete ? "Debes resolver el puzzle para entrar" : (_door.IsOpen || _door.IsOpening ? "Puerta falsa activada" : "[E] Abrir puerta falsa");
             if (IsComplete) return "Luces completas";
             switch (target.Color)
             {
