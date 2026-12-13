@@ -528,7 +528,7 @@ namespace Piso13.Realidad
 
                 if (game.Enemy != null)
                 {
-                    game.Enemy.OnAnomalyReported();
+                    game.Enemy.OnAnomalyReported(transform.position);
                 }
 
                 if (game.Audio != null)

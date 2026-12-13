@@ -142,8 +142,20 @@ namespace Piso13.Realidad
 
         public void RestoreFlashlightAndHand()
         {
+            bool holdingItem = _sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.IsHoldingItem;
+            if (flashlight) flashlight.enabled = Flashlight && !holdingItem;
+            if (hand) hand.gameObject.SetActive(Flashlight || holdingItem);
+        }
+
+        public bool TryToggleFlashlight()
+        {
+            bool holdingMannequinItem = _sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.IsHoldingItem;
+            if (IsPlayerMovementFrozen || IsInLocker || holdingMannequinItem) return false;
+            Flashlight = !Flashlight;
             if (flashlight) flashlight.enabled = Flashlight;
             if (hand) hand.gameObject.SetActive(Flashlight);
+            if (Audio != null) Audio.Spatial("P13_UI_Hover", PlayerPosition, 0.4f);
+            return true;
         }
 
         // Componentes internos
@@ -311,6 +323,7 @@ namespace Piso13.Realidad
             headPhase = 0f; noiseDistance = 0f; cctvLook = Vector2.zero;
             Audio.ResetSession(); Time.timeScale = 1f; AudioListener.pause = false;
             if (_sceneBindings.EmergencyPuzzle != null) _sceneBindings.EmergencyPuzzle.ResetSession();
+            if (_sceneBindings.MannequinPuzzle != null) _sceneBindings.MannequinPuzzle.ResetSession();
             UpdateCameraView(0f);
             return true;
         }
@@ -1241,12 +1254,9 @@ namespace Piso13.Realidad
                 }
             }
 
-            if (toggleFlash && !IsPlayerMovementFrozen && !IsInLocker)
+            if (toggleFlash)
             {
-                Flashlight = !Flashlight;
-                if (flashlight) flashlight.enabled = Flashlight;
-                if (hand) hand.gameObject.SetActive(Flashlight);
-                Audio.Spatial("P13_UI_Hover", PlayerPosition, 0.4f);
+                TryToggleFlashlight();
             }
 
             if (toggleCrouch && !IsPlayerMovementFrozen)
@@ -1342,10 +1352,16 @@ namespace Piso13.Realidad
 
                     if (!interacted && Gdd) interacted = Gdd.TryInteract();
 
-                    // Puzzle: consumir una sola pulsación, incluso ante error o bloqueo.
+                    // Puzzle de luces: consumir una sola pulsación, incluso ante error o bloqueo.
                     if (!interacted && _sceneBindings != null && _sceneBindings.EmergencyPuzzle != null)
                     {
                         interacted = _sceneBindings.EmergencyPuzzle.TryInteract(this);
+                    }
+
+                    // Puzzle de maniquíes (recoger / colocar objetos en manos y cara)
+                    if (!interacted && _sceneBindings != null && _sceneBindings.MannequinPuzzle != null)
+                    {
+                        interacted = _sceneBindings.MannequinPuzzle.TryInteract(this);
                     }
 
                     // 3. Interactuar con la puerta
@@ -1557,6 +1573,16 @@ namespace Piso13.Realidad
                 }
             }
 
+            if (_sceneBindings != null && _sceneBindings.MannequinPuzzle != null)
+            {
+                string mannequinPrompt = _sceneBindings.MannequinPuzzle.GetPrompt(this);
+                if (mannequinPrompt != null)
+                {
+                    CurrentInteractionPrompt = mannequinPrompt;
+                    return;
+                }
+            }
+
             if (View != null)
             {
                 float checkDist = 3.0f;
@@ -1684,6 +1710,12 @@ namespace Piso13.Realidad
                     ShowNotification("Debes cerrar la advertencia para poder reportar.", 2.5f);
                 }
                 if (Audio != null) Audio.Spatial("P13_Door_Latch", PlayerPosition, 0.4f);
+                return;
+            }
+
+            // Reporte de maniquíes (5.ª anomalía en Químico / falsa alarma en Policía y Eléctrico)
+            if (_sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.TryReport(this))
+            {
                 return;
             }
 
@@ -1835,12 +1867,7 @@ namespace Piso13.Realidad
 
                         // Aumentar contador de realidad en 10%
                         Reality = Mathf.Min(100f, Reality + 10f);
-
-                        // Ralentizar al enemigo durante 15 segundos (-10% velocidad)
-                        if (Enemy != null)
-                        {
-                            Enemy.OnAnomalyReported();
-                        }
+                        // (anomaly.Report() ya notificó a Enemy.OnAnomalyReported con la posición del objeto reportado)
 
                         Audio.Spatial("P13_UI_Hover", PlayerPosition, 0.8f);
                         ShowNotification($"¡ANOMALÍA ENCONTRADA!: {anomId} (+10% Realidad)", 3.5f);
@@ -1892,6 +1919,12 @@ namespace Piso13.Realidad
             messageTimer = duration;
         }
 
+        public void SetFlashlightForItemHold(bool enabled)
+        {
+            Flashlight = enabled;
+            if (flashlight) flashlight.enabled = enabled;
+        }
+
         void UpdateCameraView(float dt)
         {
             if (View == null) return;
@@ -1921,6 +1954,8 @@ namespace Piso13.Realidad
 
             bool hideHandAndLight = IsPhoneCallActive || IsInLocker || (P13LockerHidingSpot.CurrentOccupiedLocker != null && P13LockerHidingSpot.CurrentOccupiedLocker.IsTransitioning);
 
+            bool holdingItem = _sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.IsHoldingItem;
+
             if (hand)
             {
                 if (hideHandAndLight)
@@ -1929,7 +1964,7 @@ namespace Piso13.Realidad
                 }
                 else
                 {
-                    hand.gameObject.SetActive(Flashlight);
+                    hand.gameObject.SetActive(Flashlight || holdingItem);
                     float amp = Crouched ? 0.00065f : IsSprinting ? 0.013f : 0.004f;
                     var desired = new Vector3(Mathf.Sin(headPhase) * amp * 0.6f, Mathf.Cos(headPhase * 2) * amp, Mathf.Sin(headPhase * 2) * amp * 0.3f);
 
@@ -1942,7 +1977,7 @@ namespace Piso13.Realidad
                 }
             }
 
-            if (flashlight) flashlight.enabled = Flashlight && !hideHandAndLight;
+            if (flashlight) flashlight.enabled = Flashlight && !holdingItem && !hideHandAndLight;
         }
 
         public void OnPhoneCallStarted()
@@ -1966,8 +2001,7 @@ namespace Piso13.Realidad
         {
             IsPhoneCallActive = false;
             IsPlayerMovementFrozen = false;
-            if (flashlight) flashlight.enabled = Flashlight;
-            if (hand) hand.gameObject.SetActive(Flashlight);
+            RestoreFlashlightAndHand();
 
             // Si contestó antes de que apareciera el cartel, recién ahí aparece tras terminar la llamada
             if (pendingAlertModal || (!modalTriggered && GameTime >= 15f))
@@ -2022,13 +2056,18 @@ namespace Piso13.Realidad
         {
             if (FifthAnomalyReported) return;
             FifthAnomalyReported = true;
-            TriggerAllAnomaliesCompleted();
+            TriggerAllAnomaliesCompleted(true);
         }
 
         public void TriggerAllAnomaliesCompleted()
         {
-            if (EndingSequenceTriggered || (Gdd && Gdd.CircuitOpen)) return;
-            if (Gdd && !Gdd.BlackoutCompleted && Gdd.StartBlackout()) return;
+            TriggerAllAnomaliesCompleted(false);
+        }
+
+        public void TriggerAllAnomaliesCompleted(bool skipBlackout)
+        {
+            if (EndingSequenceTriggered || (!skipBlackout && Gdd && Gdd.CircuitOpen)) return;
+            if (!skipBlackout && Gdd && !Gdd.BlackoutCompleted && Gdd.StartBlackout()) return;
             EndingSequenceTriggered = true;
             endingPhoneTimer = 5.0f;
 

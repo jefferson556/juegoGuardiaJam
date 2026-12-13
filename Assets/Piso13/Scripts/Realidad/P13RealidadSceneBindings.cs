@@ -31,6 +31,9 @@ namespace Piso13.Realidad
         [Header("Puzzle de luces (opcional)")]
         [SerializeField] private P13EmergencyLightPuzzle _emergencyPuzzle;
         public P13EmergencyLightPuzzle EmergencyPuzzle => _emergencyPuzzle;
+        [Header("Puzzle de maniquíes (opcional)")]
+        [SerializeField] private P13MannequinPuzzle _mannequinPuzzle;
+        public P13MannequinPuzzle MannequinPuzzle => _mannequinPuzzle;
         private Snapshot[] _snapshots;
         private struct Snapshot { public Transform Transform; public Vector3 Position, Scale; public Quaternion Rotation; public bool Active; }
         public Transform WorldRoot => _worldRoot;

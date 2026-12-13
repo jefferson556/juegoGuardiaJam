@@ -60,6 +60,19 @@ namespace Piso13.Editor
             Assert(Mathf.Approximately(bindings.Enemy.MaxHearingDistance, 16f), "MaxHearingDistance de audio del enemigo no debe alterarse");
             Assert(bindings.Clock != null && bindings.Clock.transform.Find("Clock_Pentagram_v2_Visual") != null, "Falta Clock_Pentagram_v2_Visual en Clock_Pentagram");
             Assert(bindings.Clock.GetComponent<P13ClockHandsRotator>() != null, "Falta P13ClockHandsRotator en Clock_Pentagram");
+            Assert(bindings.Hand != null && bindings.Hand.name == "ManoLinterna_Root", "SceneBindings.Hand debe apuntar a ManoLinterna_Root");
+            var mp = bindings.MannequinPuzzle;
+            Assert(mp != null && mp.Items.Count == 6 && mp.Sockets.Count == 9 && mp.Mannequins.Count == 3, "PuzzleManiquies incompleto en escena");
+            Assert(mp.FlashlightMesh != null && mp.ItemHoldAnchor != null, "Falta FlashlightMesh o ItemHoldAnchor en PuzzleManiquies");
+            Assert(Mathf.Abs(mp.InteractionDistance - 1.35f) < 0.01f, "InteractionDistance debe ser 1.35");
+            var lataItem = mp.Items.Single(it => it.ItemId == P13MannequinItemId.LataCoka);
+            Assert(Mathf.Abs(lataItem.HoldLocalEuler.x - 74.959f) < 0.01f && lataItem.OverrideHoldScale && Mathf.Abs(lataItem.HoldLocalScale.x - 1.8f) < 0.01f, "Pose/escala de LataCOKA incorrecta");
+            Assert(Mathf.Abs(mp.Items.Single(it => it.ItemId == P13MannequinItemId.RadioPoli).HoldLocalEuler.x - 328.409f) < 0.01f, "Pose de mano de RadioPoli incorrecta");
+            Assert(Mathf.Abs(mp.Items.Single(it => it.ItemId == P13MannequinItemId.Pinza).HoldLocalEuler.x - 338.577f) < 0.01f, "Pose de mano de Pinza incorrecta");
+            Assert(Mathf.Abs(mp.Items.Single(it => it.ItemId == P13MannequinItemId.MascaraGas).HoldLocalEuler.x - 307.599f) < 0.01f, "Pose de mano de MascaraGas incorrecta");
+            Assert(mp.Mannequins.Single(m => m.Role == P13MannequinRole.Quimico).IsAnomaly, "Quimico debe ser la anomalía");
+            Assert(!mp.Mannequins.Single(m => m.Role == P13MannequinRole.Policia).IsAnomaly && !mp.Mannequins.Single(m => m.Role == P13MannequinRole.Electrico).IsAnomaly, "Policia y Electrico no deben ser anomalías");
+            Assert(mp.Mannequins.All(m => m.SmokeEffect != null && m.SmokeEffect.main.loop && m.SmokeEffect.emission.rateOverTime.constant > 0f), "Humo_Maniqui debe estar en bucle continuo");
             Debug.Log("[Test] Editor: " + _checks + " comprobaciones correctas.");
         }
 
@@ -311,17 +324,140 @@ namespace Piso13.Editor
             Assert(enemy.FalseDoorOpened && enemy.CurrentPatrolNodeIndex == 7 && enemy.LastTransitionReason == "FalseDoorPatrol7",
                 "Al abrir PuertaFalsa el guardia debe redirigirse a Patrulla_7");
 
-            // Gancho de la 5.ª anomalía: recién aquí se activa la llamada final de Elena
+            // Gancho de la 5.ª anomalía: activa directamente la secuencia final de fin de juego
             game.ReportFifthAnomaly();
-            Assert(game.FifthAnomalyReported && game.EndingSequenceTriggered, "ReportFifthAnomaly debe activar la secuencia final");
+            Assert(game.FifthAnomalyReported && game.EndingSequenceTriggered, "ReportFifthAnomaly debe activar directamente EndingSequenceTriggered");
 
-            // 8. Tres reinicios consecutivos sin fugas ni duplicados
+            // 8. Puzzle de Maniquíes + ManoLinterna + Humo verde + Reporte 5.ª anomalía
+            game.StartGameSession();
+            game.ShowModal = false;
+            game.ModalDismissed = true;
+            game.IsRealityFrozen = false;
+            game.Sleep = 90f;
+            var mp = game.SceneBindings.MannequinPuzzle;
+            Assert(mp != null && !mp.IsHoldingItem && !mp.SmokeActivated && !mp.AreMannequinsReportable, "Estado inicial de PuzzleManiquies incorrecto");
+            Assert(mp.FlashlightMesh.activeSelf && game.Flashlight, "Linterna_low debe iniciar activa");
+
+            System.Action<Vector3> aimNear = pt =>
+            {
+                var dir = Vector3.forward;
+                game.PlayerPosition = new Vector3(pt.x, 0.8f, pt.z - 0.9f);
+                game.EyeHeight = 1.65f;
+                var eye = new Vector3(game.PlayerPosition.x, game.EyeHeight, game.PlayerPosition.z);
+                dir = (pt - eye).normalized;
+                game.Yaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                game.Pitch = -Mathf.Asin(dir.y) * Mathf.Rad2Deg;
+                game.View.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(dir));
+                Physics.SyncTransforms();
+            };
+
+            // Recoger LataCOKA: distancia > 1.35m debe rechazarse; a 0.9m debe recogerse y bloquear [F]
+            Assert(Mathf.Abs(mp.InteractionDistance - 1.35f) < 0.01f, "InteractionDistance debe ser 1.35m");
+            var lata = mp.Items.Single(i => i.ItemId == P13MannequinItemId.LataCoka);
+            var radio = mp.Items.Single(i => i.ItemId == P13MannequinItemId.RadioPoli);
+            var lataPos = lata.InteractionCollider.bounds.center;
+            game.PlayerPosition = new Vector3(lataPos.x, 0.8f, lataPos.z - 1.85f);
+            game.EyeHeight = 1.65f;
+            var farEye = new Vector3(game.PlayerPosition.x, game.EyeHeight, game.PlayerPosition.z);
+            game.View.transform.SetPositionAndRotation(farEye, Quaternion.LookRotation((lataPos - farEye).normalized));
+            Physics.SyncTransforms();
+            Assert(!mp.TryInteract(game) && mp.HeldItem == null, "No debe recoger ítems desde más de 1.35m");
+
+            aimNear(lataPos);
+            Assert(mp.TryInteract(game) && mp.HeldItem == lata, "No recogió LataCOKA");
+            Assert(!mp.FlashlightMesh.activeSelf && !game.Flashlight, "Al sostener ítem debe desactivar Linterna_low y luz Linterna");
+            Assert(!game.TryToggleFlashlight() && !game.Flashlight && !mp.FlashlightMesh.activeSelf, "La tecla [F] debe permanecer desactivada mientras se sostiene un ítem");
+            Assert(Mathf.Abs(lata.transform.localEulerAngles.x - 74.959f) < 0.2f, "Rotación X al sostener debe ser 74.959");
+            Assert(lata.ReturnCollider != null && lata.ReturnCollider.enabled, "ReturnCollider de LataCOKA debe activarse al sostenerla");
+
+            // Intentar tomar otro ítem con mano ocupada -> NO intercambia y muestra mensaje obligatorio
+            aimNear(radio.InteractionCollider.bounds.center);
+            Assert(mp.TryInteract(game) && mp.HeldItem == lata, "Con mano ocupada no debe intercambiar directamente por otro ítem");
+            Assert(game.NotificationMessage == "Tienes que dejar el objeto donde estaba para tomar otro", "Falta mensaje al intentar tomar otro objeto con mano ocupada");
+
+            // Dejar LataCOKA en su lugar original -> libera mano y restaura linterna + [F]
+            aimNear(lata.ReturnCollider.bounds.center);
+            Assert(mp.GetPrompt(game) == "[E] Dejar " + lata.DisplayName, "Prompt de retorno incorrecto: " + mp.GetPrompt(game));
+            Assert(mp.TryInteract(game) && mp.HeldItem == null && !lata.IsHeld && !lata.ReturnCollider.enabled, "No devolvió LataCOKA a su lugar original");
+            Assert(mp.FlashlightMesh.activeSelf && game.Flashlight, "Al devolver ítem debe restaurar Linterna_low y luz Linterna");
+
+            // Volver a tomar LataCOKA para probar reglas de sockets
+            aimNear(lata.InteractionCollider.bounds.center);
+            Assert(mp.TryInteract(game) && mp.HeldItem == lata, "No volvió a recoger LataCOKA");
+
+            // LataCOKA NO puede ir en cara
+            var quimCara = mp.Sockets.Single(s => s.MannequinRole == P13MannequinRole.Quimico && s.Slot == P13MannequinSocketSlot.Cara);
+            aimNear(quimCara.transform.position);
+            Assert(mp.TryInteract(game) && mp.HeldItem == lata && quimCara.PlacedItem == null, "Ítem de mano no debe colocarse en cara");
+
+            // Colocar LataCOKA en mano_derecha de Policia -> incorrecto -> mensaje "El técnico no necesita ese objeto"
+            var poliDer = mp.Sockets.Single(s => s.MannequinRole == P13MannequinRole.Policia && s.Slot == P13MannequinSocketSlot.ManoDerecha);
+            aimNear(poliDer.transform.position);
+            Assert(mp.TryInteract(game) && mp.HeldItem == null && poliDer.PlacedItem == lata, "No colocó LataCOKA en mano_derecha de Policía");
+            Assert(game.NotificationMessage == "El técnico no necesita ese objeto", "Falta mensaje 'El técnico no necesita ese objeto'");
+            Assert(mp.FlashlightMesh.activeSelf && game.Flashlight, "Al soltar ítem debe restaurar Linterna_low y luz Linterna");
+
+            // Con mano ocupada (RadioPoli), intentar colocar en socket ya ocupado (poliDer) -> NO intercambia
+            aimNear(radio.InteractionCollider.bounds.center);
+            Assert(mp.TryInteract(game) && mp.HeldItem == radio, "No recogió RadioPoli");
+            game.ShowNotification("", 0f);
+            aimNear(poliDer.transform.position);
+            Assert(mp.TryInteract(game) && mp.HeldItem == radio && poliDer.PlacedItem == lata, "No debe intercambiar en socket ocupado con mano llena");
+            Assert(game.NotificationMessage == "Tienes que dejar el objeto donde estaba para tomar otro", "Falta mensaje al intentar ocupar socket ya ocupado");
+
+            // Devolver RadioPoli a su origen, quitar LataCOKA de poliDer y devolver LataCOKA a su origen
+            aimNear(radio.ReturnCollider.bounds.center);
+            Assert(mp.TryInteract(game) && mp.HeldItem == null, "No devolvió RadioPoli a su lugar original");
+            aimNear(poliDer.transform.position);
+            Assert(mp.TryInteract(game) && mp.HeldItem == lata && poliDer.PlacedItem == null, "No retiró LataCOKA de poliDer");
+            aimNear(lata.ReturnCollider.bounds.center);
+            Assert(mp.TryInteract(game) && mp.HeldItem == null, "No devolvió LataCOKA tras retirarla de poliDer");
+
+            // Colocar los 5 objetos correctos (en cualquier orden, dejando mano libre tras cada colocación)
+            var pairs = new[]
+            {
+                new { Item = P13MannequinItemId.RadioPoli, Role = P13MannequinRole.Policia, Slot = P13MannequinSocketSlot.ManoDerecha },
+                new { Item = P13MannequinItemId.BotellaV220, Role = P13MannequinRole.Policia, Slot = P13MannequinSocketSlot.ManoIzquierda },
+                new { Item = P13MannequinItemId.MascaraGas, Role = P13MannequinRole.Quimico, Slot = P13MannequinSocketSlot.Cara },
+                new { Item = P13MannequinItemId.Pinza, Role = P13MannequinRole.Electrico, Slot = P13MannequinSocketSlot.ManoDerecha },
+                new { Item = P13MannequinItemId.Papeles, Role = P13MannequinRole.Electrico, Slot = P13MannequinSocketSlot.ManoIzquierda },
+            };
+            foreach (var p in pairs)
+            {
+                var desired = mp.Items.Single(i => i.ItemId == p.Item);
+                aimNear(desired.InteractionCollider.bounds.center);
+                Assert(mp.TryInteract(game) && mp.HeldItem == desired, "No recogió " + p.Item);
+                game.ShowNotification("", 0f);
+                var sock = mp.Sockets.Single(s => s.MannequinRole == p.Role && s.Slot == p.Slot);
+                aimNear(sock.transform.position);
+                Assert(mp.TryInteract(game) && mp.HeldItem == null && sock.PlacedItem != null && sock.PlacedItem.ItemId == p.Item, "No colocó " + p.Item + " en " + p.Role + "/" + p.Slot);
+                Assert(game.NotificationMessage != "El técnico no necesita ese objeto", "Colocación correcta mostró mensaje de error: " + p.Item);
+            }
+
+            // Los 3 humos deben activarse (Quimico verde) y los 3 maniquíes ser reportables
+            Assert(mp.SmokeActivated && mp.AreMannequinsReportable, "No se activaron los humos ni el reporte tras colocar los 5 ítems correctos");
+            var quimEntry = mp.Mannequins.Single(m => m.Role == P13MannequinRole.Quimico);
+            var poliEntry = mp.Mannequins.Single(m => m.Role == P13MannequinRole.Policia);
+            Assert(quimEntry.SmokeEffect.gameObject.activeSelf && quimEntry.SmokeEffect.main.startColor.color.g > 0.8f, "Humo verde de Químico no activo");
+            Assert(poliEntry.SmokeEffect.gameObject.activeSelf, "Humo normal de Policía no activo");
+
+            // Reportar Policía -> falsa alarma (-10% Realidad, no dispara final)
+            float sleepBeforeFalse = game.Sleep;
+            aimNear(poliEntry.ReportCollider.bounds.center);
+            Assert(mp.TryReport(game) && game.Sleep < sleepBeforeFalse && !game.EndingSequenceTriggered, "Reportar Policía debió ser falsa alarma");
+
+            // Reportar Químico -> 5.ª anomalía correcta -> dispara directamente el fin de juego
+            aimNear(quimEntry.ReportCollider.bounds.center);
+            Assert(mp.TryReport(game) && mp.AnomalyReported && game.FifthAnomalyReported && game.EndingSequenceTriggered, "Reportar Químico no disparó el fin de juego directo");
+
+            // 9. Tres reinicios consecutivos sin fugas ni duplicados
             for (int r = 0; r < 3; r++)
             {
                 P13HidingSpot.SetPlayerHidden(true, new Vector3(1f, 0.8f, 1f));
                 game.StartGameSession();
                 Assert(!P13HidingSpot.IsPlayerHidden, "StartGameSession no limpió P13HidingSpot.IsPlayerHidden");
                 Assert(!game.FourAnomaliesCompleted && !game.FifthAnomalyReported && !game.EndingSequenceTriggered, "StartGameSession no limpió flags de anomalías");
+                Assert(!mp.IsHoldingItem && !mp.SmokeActivated && !mp.AreMannequinsReportable && mp.FlashlightMesh.activeSelf, "StartGameSession no reinició PuzzleManiquies");
                 Assert(enemy.State == RealidadEnemyState.Dormant && !enemy.IsHunting && enemy.PuzzleErrorBoostTimer == 0f && enemy.ActivePatrolMode == EnemyPatrolMode.AlmacenZone && !enemy.FalseDoorOpened,
                     "StartGameSession dejó estado residual en el enemigo");
                 Assert(!enemy.gameObject.activeSelf, "Enemigo debe iniciar inactivo tras StartGameSession");

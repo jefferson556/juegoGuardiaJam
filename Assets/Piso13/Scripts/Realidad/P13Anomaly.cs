@@ -51,10 +51,10 @@ namespace Piso13.Realidad
                 gameObject.SetActive(false);
             }
 
-            // Notificar al enemigo para aplicar ralentización por reporte
+            // Notificar al enemigo con la posición del objeto anómalo reportado (no la del jugador)
             if (P13RealidadGame.Instance != null && P13RealidadGame.Instance.Enemy != null)
             {
-                P13RealidadGame.Instance.Enemy.OnAnomalyReported();
+                P13RealidadGame.Instance.Enemy.OnAnomalyReported(transform.position);
             }
 
             return true;

@@ -470,7 +470,6 @@ namespace Piso13.Realidad
             IsTransitioning = false;
             game.SetLockerHidden(false);
             game.RestoreFlashlightAndHand();
-            game.ShowNotification("Has salido del casillero.", 1.5f);
         }
 
         private IEnumerator AnimateDoor(Quaternion from, Quaternion to, float duration)

@@ -134,6 +134,11 @@ namespace Piso13.Realidad
             if (!CanInteract(game)) return false;
             var target = GetTarget(game.View);
             if (target == null) return false;
+            if (!game.FourAnomaliesCompleted)
+            {
+                game.ShowNotification("Aún hay anomalías por reportar antes de activar este panel", 3.0f);
+                return true;
+            }
             if (target.IsFinalButton)
             {
                 if (!IsComplete) game.ShowNotification("Debes resolver el puzzle para entrar", 2.5f);
@@ -156,6 +161,7 @@ namespace Piso13.Realidad
             if (!CanInteract(game)) return null;
             var target = GetTarget(game.View);
             if (target == null) return null;
+            if (!game.FourAnomaliesCompleted) return "Aún hay anomalías por reportar antes de activar este panel";
             if (target.IsFinalButton) return !IsComplete ? "Debes resolver el puzzle para entrar" : (_door.IsOpen || _door.IsOpening ? "Puerta falsa activada" : "[E] Abrir puerta falsa");
             if (IsComplete) return "Luces completas";
             switch (target.Color)

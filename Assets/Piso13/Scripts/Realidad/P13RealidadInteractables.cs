@@ -300,7 +300,7 @@ namespace Piso13.Realidad
                 game.Reality = Mathf.Min(100f, game.Reality + 10f);
                 if (game.Enemy != null)
                 {
-                    game.Enemy.OnAnomalyReported();
+                    game.Enemy.OnAnomalyReported(transform.position);
                 }
 
                 if (game.Audio != null)

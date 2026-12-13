@@ -75,6 +75,18 @@ namespace Piso13.Realidad
         [Header("Ralentización por Reporte de Anomalías")]
         public float SlowTimer = 0f;
         public float SlowMultiplier = 0.5f;
+        [Tooltip("Segundos de retraso antes de que el guardia se dirija al lugar de una anomalía reportada.")]
+        [Min(0f)] public float reportInvestigationDelay = 5.0f;
+        [Tooltip("Tiempo de revisión en cada punto reportado antes de continuar con el siguiente o patrullar.")]
+        [Min(0.5f)] public float reportInspectDuration = 2.5f;
+
+        [Header("Sigilo Agachado sin Linterna")]
+        [Tooltip("Distancia máxima de visión cuando el jugador está agachado y con la linterna apagada.")]
+        [Min(0.5f)] public float crouchedDarkVisionDistance = 2.2f;
+        [Tooltip("Distancia de detección inmediata cuando el jugador está agachado y con la linterna apagada.")]
+        [Min(0.5f)] public float crouchedDarkImmediateDistance = 1.6f;
+        [Tooltip("Semiángulo del cono de visión cuando el jugador está agachado y con la linterna apagada.")]
+        [Range(15f, 60f)] public float crouchedDarkHalfAngle = 35f;
 
         [Header("Penalización por Reporte Incorrecto")]
         public float SpeedBoostTimer = 0f;
@@ -162,6 +174,14 @@ namespace Piso13.Realidad
         bool _fourAnomaliesCompleted = false;
         bool _falseDoorOpened = false;
         bool _pendingPatrol7Visit = false;
+
+        struct DelayedReport { public Vector3 Position; public float ReadyTime; }
+        readonly List<DelayedReport> _delayedReports = new List<DelayedReport>();
+        readonly Queue<Vector3> _readyReportQueue = new Queue<Vector3>();
+        bool _isInvestigatingReport = false;
+        float _stuckNearTargetTimer = 0f;
+
+        public int PendingReportCount => _delayedReports.Count + _readyReportQueue.Count;
 
         public string LastTransitionReason { get; private set; } = "Init";
         public Vector3? CurrentTargetPosition => memory;
@@ -489,6 +509,8 @@ namespace Piso13.Realidad
             lastSeen = -999f; lastHeard = -999f; lastHuntStimulusTime = -999f; doorTimer = 0f; investigateWaitTimer = 0f;
             startupDelayTimer = 0f; decisionTimer = 0f; waypointWaitTimer = 0f; currentWaypointIndex = 0; _patrolDirection = 1;
             _fourAnomaliesCompleted = false; _falseDoorOpened = false; _pendingPatrol7Visit = false;
+            _delayedReports.Clear(); _readyReportQueue.Clear();
+            _isInvestigatingReport = false; _stuckNearTargetTimer = 0f;
             ActivePatrolMode = EnemyPatrolMode.AlmacenZone;
             _cachedLineOfSight = false;
             SightEye = SightHead = SightTorso = Vector3.zero;
@@ -702,9 +724,34 @@ namespace Piso13.Realidad
 
         public void OnAnomalyReported()
         {
+            Vector3 fallbackPos = Game != null ? Game.PlayerPosition : Position;
+            OnAnomalyReported(fallbackPos);
+        }
+
+        public void OnAnomalyReported(Vector3 anomalyPosition)
+        {
             ApplySlow(15f, 0.9f);
-            Vector3 reportPos = Game != null ? Game.PlayerPosition : Position;
-            TriggerHuntOnReport(reportPos);
+            if (DisableProximityCapture || State == RealidadEnemyState.Retreating) return;
+            _delayedReports.Add(new DelayedReport
+            {
+                Position = anomalyPosition,
+                ReadyTime = clock + Mathf.Max(0f, reportInvestigationDelay)
+            });
+            Debug.Log($"[RealidadEnemy] Anomalía reportada en {anomalyPosition}. Se revisará en {reportInvestigationDelay:F1}s (cola={PendingReportCount}).");
+        }
+
+        void StartReportInvestigation(Vector3 targetPos)
+        {
+            waypointWaitTimer = 0f;
+            _stuckNearTargetTimer = 0f;
+            _isInvestigatingReport = true;
+            State = RealidadEnemyState.Investigating;
+            memory = targetPos;
+            _targetSource = "Report";
+            LastTransitionReason = "ReportInvestigate";
+            investigateWaitTimer = Mathf.Max(0.5f, reportInspectDuration);
+            RouteTo(targetPos, true);
+            Debug.Log($"[RealidadEnemy] Dirigiéndose a revisar anomalía reportada en {targetPos}.");
         }
 
         public void TriggerHuntOnReport(Vector3 reportPosition)
@@ -725,8 +772,9 @@ namespace Piso13.Realidad
         void ComputeVisionParameters(Vector3 flatToPlayer, float distance, out bool isCrouched, out bool flashlightTowardsEnemy, out float maxVisionDist, out float visionAngleCos)
         {
             isCrouched = Game != null && Game.Crouched;
+            bool flashlightOn = Game != null && Game.Flashlight && !Game.CCTV;
             flashlightTowardsEnemy = false;
-            if (Game != null && Game.Flashlight && !Game.CCTV && distance > 0.0001f)
+            if (flashlightOn && distance > 0.0001f)
             {
                 Vector3 playerLook = Quaternion.Euler(0f, Game.Yaw, 0f) * Vector3.forward;
                 Vector3 playerToEnemy = -(flatToPlayer / distance);
@@ -737,8 +785,15 @@ namespace Piso13.Realidad
             bool sameRoom = Game != null && P13RealidadRules.Room(Game.PlayerPosition) == P13RealidadRules.Room(Position);
             if (isCrouched)
             {
+                if (!flashlightOn)
+                {
+                    // Agachado con linterna apagada: solo detectable a distancia muy corta sin obstáculos
+                    maxVisionDist = crouchedDarkVisionDistance;
+                    visionAngleCos = Mathf.Cos(crouchedDarkHalfAngle * Mathf.Deg2Rad);
+                    return;
+                }
                 maxVisionDist = sameRoom
-                    ? (flashlightTowardsEnemy ? 8.0f : 5.5f)
+                    ? (flashlightTowardsEnemy ? 7.5f : 5.5f)
                     : (flashlightTowardsEnemy ? 5.8f : 4.2f);
             }
             else
@@ -1379,12 +1434,14 @@ namespace Piso13.Realidad
             if (SeesPlayer)
             {
                 // Acumulación de confianza progresiva según distancia (inmediata de cerca, gradual a media/larga distancia)
-                float distFactor = Mathf.InverseLerp(3.5f, Mathf.Max(3.6f, maxVisionDist), distance);
-                float confidenceRate = Mathf.Lerp(4.2f, 1.1f, distFactor) * (isCrouched && distance > 3.0f ? 0.55f : 1.0f);
+                bool crouchedInDark = isCrouched && (Game == null || !Game.Flashlight || Game.CCTV);
+                float distFactor = Mathf.InverseLerp(crouchedInDark ? 1.5f : 3.5f, Mathf.Max(crouchedInDark ? 1.6f : 3.6f, maxVisionDist), distance);
+                float crouchFactor = crouchedInDark ? 0.35f : (isCrouched && distance > 3.0f ? 0.55f : 1.0f);
+                float confidenceRate = Mathf.Lerp(4.2f, 1.1f, distFactor) * crouchFactor;
                 confidence = Mathf.Min(1f, confidence + dt * confidenceRate);
-                Alert = Mathf.Min(100f, Alert + dt * (isCrouched ? 45f : 95f));
+                Alert = Mathf.Min(100f, Alert + dt * (crouchedInDark ? 25f : (isCrouched ? 45f : 95f)));
 
-                bool closeImmediate = distance < 4.0f;
+                bool closeImmediate = distance < (crouchedInDark ? crouchedDarkImmediateDistance : 4.0f);
                 float huntThreshold = flashlightTowardsEnemy ? 0.35f : 0.50f;
                 float investigateThreshold = 0.22f;
 
@@ -1546,6 +1603,32 @@ namespace Piso13.Realidad
                 return;
             }
 
+            // Promover reportes de anomalías cuyo retraso de 5s ya venció
+            if (!peacefulRetreat && IsHunting && _delayedReports.Count > 0)
+            {
+                for (int i = 0; i < _delayedReports.Count;)
+                {
+                    if (clock >= _delayedReports[i].ReadyTime)
+                    {
+                        _readyReportQueue.Enqueue(_delayedReports[i].Position);
+                        _delayedReports.RemoveAt(i);
+                    }
+                    else
+                    {
+                        i++;
+                    }
+                }
+            }
+
+            // Si hay reportes listos y el guardia no está persiguiendo ni ya revisando un reporte, atender el siguiente en cola
+            if (!peacefulRetreat && IsHunting && !forcePermanentHunt && !SeesPlayer &&
+                State != RealidadEnemyState.Hunting && State != RealidadEnemyState.AtDoor && State != RealidadEnemyState.Retreating &&
+                !(State == RealidadEnemyState.Investigating && _isInvestigatingReport) &&
+                _readyReportQueue.Count > 0)
+            {
+                StartReportInvestigation(_readyReportQueue.Dequeue());
+            }
+
             // Sincronizar modo de patrullaje activo con el estado actual (Realidad < 50% / 4 anomalías)
             EnemyPatrolMode desiredPatrolMode = EvaluateDesiredPatrolMode();
             bool patrolModeChanged = desiredPatrolMode != ActivePatrolMode;
@@ -1623,25 +1706,48 @@ namespace Piso13.Realidad
                 }
 
                 bool reachedMemoryPoint = false;
+                bool stalledAtObstacle = false;
                 float flatToTarget = Vector2.Distance(new Vector2(Position.x, Position.z), new Vector2(target.x, target.z));
                 if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                 {
                     bool routeMatchesTarget = Vector2.Distance(new Vector2(_lastRouteGoal.x, _lastRouteGoal.z), new Vector2(target.x, target.z)) < 0.6f;
                     reachedMemoryPoint = flatToTarget <= (Agent.stoppingDistance + 0.55f) ||
                                          (routeMatchesTarget && !Agent.pathPending && Agent.hasPath && Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f));
+
+                    // Si el objetivo quedó dentro de un casillero u obstáculo fuera del NavMesh, evitar quedarse atascado afuera
+                    if (!SeesPlayer && !forcePermanentHunt && !Agent.pathPending)
+                    {
+                        bool partialOrBlocked = Agent.pathStatus != NavMeshPathStatus.PathComplete || !Agent.hasPath ||
+                                                Agent.remainingDistance <= (Agent.stoppingDistance + 0.45f);
+                        if (partialOrBlocked && Agent.velocity.sqrMagnitude < 0.04f && flatToTarget < 2.2f)
+                        {
+                            _stuckNearTargetTimer += dt;
+                            stalledAtObstacle = _stuckNearTargetTimer >= 1.0f;
+                        }
+                        else
+                        {
+                            _stuckNearTargetTimer = 0f;
+                        }
+                    }
+                    else
+                    {
+                        _stuckNearTargetTimer = 0f;
+                    }
                 }
                 else if (navigator != null)
                 {
                     reachedMemoryPoint = flatToTarget <= 0.65f || navigator.ReachedDestination;
                 }
 
-                // Si llegó al último punto válido conocido y ya no ve al jugador, investiga brevemente y limpia el rastro
-                if (!SeesPlayer && !forcePermanentHunt && memory.HasValue && reachedMemoryPoint)
+                // Si llegó al último punto válido conocido (o al borde de un casillero) y ya no ve al jugador, investiga brevemente y limpia el rastro
+                if (!SeesPlayer && !forcePermanentHunt && memory.HasValue && (reachedMemoryPoint || stalledAtObstacle))
                 {
                     State = RealidadEnemyState.Investigating;
-                    LastTransitionReason = "ReachedMemory";
+                    LastTransitionReason = stalledAtObstacle ? "BlockedAtLockerOrObstacle" : "ReachedMemory";
                     lastHuntStimulusTime = -999f;
-                    investigateWaitTimer = 3.0f;
+                    investigateWaitTimer = stalledAtObstacle ? 2.0f : 3.0f;
+                    _isInvestigatingReport = false;
+                    _stuckNearTargetTimer = 0f;
                     memory = null;
                     if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
@@ -1659,19 +1765,35 @@ namespace Piso13.Realidad
                     RouteTo(invTarget);
 
                     bool reachedInvestigate = false;
+                    bool stalledAtInv = false;
                     float flatToInv = Vector2.Distance(new Vector2(Position.x, Position.z), new Vector2(invTarget.x, invTarget.z));
                     if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                     {
                         bool routeMatchesInv = Vector2.Distance(new Vector2(_lastRouteGoal.x, _lastRouteGoal.z), new Vector2(invTarget.x, invTarget.z)) < 0.6f;
                         reachedInvestigate = flatToInv <= (Agent.stoppingDistance + 0.55f) ||
                                              (routeMatchesInv && !Agent.pathPending && (!Agent.hasPath || Agent.remainingDistance <= (Agent.stoppingDistance + 0.4f)));
+
+                        if (!Agent.pathPending)
+                        {
+                            bool partialOrBlocked = Agent.pathStatus != NavMeshPathStatus.PathComplete || !Agent.hasPath ||
+                                                    Agent.remainingDistance <= (Agent.stoppingDistance + 0.45f);
+                            if (partialOrBlocked && Agent.velocity.sqrMagnitude < 0.04f && flatToInv < 2.2f)
+                            {
+                                _stuckNearTargetTimer += dt;
+                                stalledAtInv = _stuckNearTargetTimer >= 1.0f;
+                            }
+                            else
+                            {
+                                _stuckNearTargetTimer = 0f;
+                            }
+                        }
                     }
                     else if (navigator != null)
                     {
                         reachedInvestigate = flatToInv <= 0.65f || navigator.ReachedDestination;
                     }
 
-                    if (reachedInvestigate)
+                    if (reachedInvestigate || stalledAtInv)
                     {
                         if (Agent != null && Agent.isActiveAndEnabled && Agent.isOnNavMesh)
                         {
@@ -1681,10 +1803,19 @@ namespace Piso13.Realidad
                         investigateWaitTimer -= dt;
                         if (investigateWaitTimer <= 0f)
                         {
-                            memory = null;
-                            State = RealidadEnemyState.Patrolling;
-                            LastTransitionReason = "InvestigateFinishedReturnPatrol";
-                            PickNextDestination();
+                            _stuckNearTargetTimer = 0f;
+                            if (_readyReportQueue.Count > 0)
+                            {
+                                StartReportInvestigation(_readyReportQueue.Dequeue());
+                            }
+                            else
+                            {
+                                _isInvestigatingReport = false;
+                                memory = null;
+                                State = RealidadEnemyState.Patrolling;
+                                LastTransitionReason = "InvestigateFinishedReturnPatrol";
+                                PickNextDestination();
+                            }
                         }
                     }
                 }
@@ -1698,9 +1829,18 @@ namespace Piso13.Realidad
                     investigateWaitTimer -= dt;
                     if (investigateWaitTimer <= 0f)
                     {
-                        State = RealidadEnemyState.Patrolling;
-                        LastTransitionReason = "InvestigateFinishedReturnPatrol";
-                        PickNextDestination();
+                        _stuckNearTargetTimer = 0f;
+                        if (_readyReportQueue.Count > 0)
+                        {
+                            StartReportInvestigation(_readyReportQueue.Dequeue());
+                        }
+                        else
+                        {
+                            _isInvestigatingReport = false;
+                            State = RealidadEnemyState.Patrolling;
+                            LastTransitionReason = "InvestigateFinishedReturnPatrol";
+                            PickNextDestination();
+                        }
                     }
                 }
             }
