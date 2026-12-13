@@ -106,6 +106,8 @@ namespace Turno0313
             message = null;
             if (!Loose || cameras[current] != cam)
                 return ReportResult.Nothing;
+            NightJournal.Record("escaped-camera", "Presencia que cambia de cámara", "Vigilancia", "Cámara de seguridad",
+                "La presencia se desplazó entre las cámaras. Confirmé su rastro en los monitores.");
             Streak++;
             var reality = RealityMeter.Instance;
             if (reality)

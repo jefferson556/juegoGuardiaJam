@@ -42,6 +42,7 @@ namespace Piso13.Realidad
             if (!IsActive || IsReported) return false;
 
             IsReported = true;
+            Turno0313.NightJournal.RecordReality(AnomalyId, Description);
             OnAnomalyReported?.Invoke();
 
             // Si está configurado para desaparecer, desactivar el objeto

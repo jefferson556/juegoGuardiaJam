@@ -218,6 +218,7 @@ namespace Turno0313
             {
                 anomaly.Resolve();
                 CorrectReports++;
+                NightJournal.Record(anomaly, source, act);
                 Reported?.Invoke(anomaly, source);
                 return ReportResult.Correct;
             }

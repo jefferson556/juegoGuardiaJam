@@ -1,0 +1,52 @@
+PASS
+50 checks
+PASS New game has no undiscovered notes
+PASS Scene anomaly catalogue available
+PASS Activation alone does not write: Puerta donde había pared
+PASS Report accepted: Puerta donde había pared (Correct)
+PASS Report creates one note: Puerta donde había pared
+PASS Repeat report cannot duplicate note
+PASS Activation alone does not write: Silla que cambia de sitio
+PASS Report accepted: Silla que cambia de sitio (Correct)
+PASS Report creates one note: Silla que cambia de sitio
+PASS Repeat report cannot duplicate note
+PASS Activation alone does not write: Reloj parado en 03:13
+PASS Report accepted: Reloj parado en 03:13 (Correct)
+PASS Report creates one note: Reloj parado en 03:13
+PASS Repeat report cannot duplicate note
+PASS Activation alone does not write: Retrato que cambia de pose
+PASS Report accepted: Retrato que cambia de pose (Correct)
+PASS Report creates one note: Retrato que cambia de pose
+PASS Repeat report cannot duplicate note
+PASS Activation alone does not write: Ascensor que marca el piso 31
+PASS Report accepted: Ascensor que marca el piso 31 (Correct)
+PASS Report creates one note: Ascensor que marca el piso 31
+PASS Repeat report cannot duplicate note
+PASS Activation alone does not write: Cartel de SALIDA que apunta a la pared
+PASS Report accepted: Cartel de SALIDA que apunta a la pared (Correct)
+PASS Report creates one note: Cartel de SALIDA que apunta a la pared
+PASS Repeat report cannot duplicate note
+PASS Alarm digits still collected
+PASS Repeated successful callback is deduplicated
+PASS Night reset preserves historical notes
+PASS Actual night transition advances journal chapter
+PASS Second-night camera report accepted
+PASS Second-night entry preserves source and previous night
+PASS Tab opens notebook through InputSystem
+PASS Reader navigates older records
+PASS Reader clamps at first page
+PASS Reader clamps at latest page
+PASS Reopening never rewrites or adds entries
+PASS Scene transition preserves every night
+PASS Reality report accepted: Taza de Café
+PASS Reality duplicate report rejected
+PASS Reality report accepted: Reloj Pentagrama
+PASS Reality duplicate report rejected
+PASS Server-room subject recorded
+PASS Rejected mask report does not write
+PASS Successful mask report recorded
+PASS All four Reality anomalies recorded exactly once
+PASS Notebook opens in Reality
+PASS False telephone report is not listed as a confirmed anomaly
+PASS New session clears history and night counter
+PASS No runtime errors:

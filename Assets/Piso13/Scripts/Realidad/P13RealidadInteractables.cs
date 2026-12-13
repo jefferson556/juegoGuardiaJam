@@ -292,6 +292,7 @@ namespace Piso13.Realidad
         {
             if (IsReported || !HasSpawned) return false;
             IsReported = true;
+            Turno0313.NightJournal.RecordReality("Persona Elegante");
             gameObject.SetActive(false);
 
             if (game != null)

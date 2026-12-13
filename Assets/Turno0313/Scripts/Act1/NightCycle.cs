@@ -113,6 +113,7 @@ namespace Turno0313
             if (player)
                 player.Teleport(spawnPosition, spawnYaw);
             Night++;
+            NightJournal.SetNight(Night);
             yield return new WaitForSeconds(blackSeconds);
 
             StartCoroutine(PlayFor(returnClip, returnClipSeconds));

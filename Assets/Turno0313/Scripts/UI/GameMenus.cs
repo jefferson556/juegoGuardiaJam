@@ -72,6 +72,7 @@ namespace Turno0313
             if (!OnTitle)
                 return;
             OnTitle = false;
+            NightJournal.NewGame();
             HasSession = true;
             Time.timeScale = 1;
             AudioListener.pause = false;
