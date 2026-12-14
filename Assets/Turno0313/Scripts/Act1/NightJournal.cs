@@ -62,6 +62,7 @@ namespace Turno0313
             if (key.Contains("puerta")) return "Apareció una puerta donde antes había una pared. Reporté el cambio en el pasillo.";
             if (key.Contains("máscara") || key.Contains("mascara")) return "Encontré la máscara Diablo Huma. Apagué la linterna y pude reportar su aparición.";
             if (key.Contains("elegante")) return "Un sujeto apareció en la sala de servidores. Reporté su presencia antes de que desapareciera.";
+            if (key.Contains("químico") || key.Contains("quimico") || key.Contains("maniquí") || key.Contains("maniqui")) return "El maniquí químico comenzó a emitir un humo verde anómalo tras colocar los objetos. Reporté la 5.ª anomalía.";
             if (key.Contains("persona") && key.Contains("mara")) return "Una persona aparecía en una cámara de seguridad. Registré su presencia en el monitor.";
             return string.IsNullOrWhiteSpace(fallback) ? "Observé una alteración en este objeto y la reporté durante la ronda." : fallback;
         }

@@ -73,9 +73,19 @@ namespace Piso13.Realidad
                 Game.OnFourAnomaliesCompleted();
             }
 
+            // Tras completar las 4 anomalías iniciales se habilita la 5.ª anomalía (cuarto de maniquíes)
+            if (Game.FourAnomaliesCompleted)
+            {
+                Total = reported.Length + 1;
+                if (Game.FifthAnomalyReported)
+                {
+                    Found = Total;
+                }
+            }
+
             if (Game.FifthAnomalyReported && !Game.EndingSequenceTriggered)
             {
-                Game.TriggerAllAnomaliesCompleted();
+                Game.TriggerAllAnomaliesCompleted(true);
             }
         }
 

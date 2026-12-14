@@ -89,6 +89,10 @@ namespace Piso13.Realidad
         bool coffeeTimerActive = false;
         bool coffeeHintShown = false;
 
+        [Header("Modo Prueba / QA")]
+        [Tooltip("Actívalo para desactivar al guardia enemigo y probar todos los puzzles y el fin de juego sin interrupciones. Puedes activarlo o desactivarlo incluso en Play Mode.")]
+        public bool DisableEnemyForTesting = false;
+
         [Header("Configuración de Anomalía (Reloj Pentagrama)")]
         [Tooltip("Posición del reloj en el mundo (X=2.66, Y=2.05, Z=-1.60 )")]
         public Vector3 ClockAnomalyPosition = new Vector3(2.66f, 2.05f, -1.60f);
@@ -140,21 +144,64 @@ namespace Piso13.Realidad
             if (hand) hand.gameObject.SetActive(false);
         }
 
+        public bool HasFlashlight { get; private set; } = true;
+        public static bool HasLostOnce { get; set; } = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStaticFlags() { HasLostOnce = false; }
+
+        const float PostFlashlightModalDelay = 30.0f;
+        float _postFlashlightTimer = 0f;
+        float _noFlashlightWarningCooldown = 0f;
+
         public void RestoreFlashlightAndHand()
         {
             bool holdingItem = _sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.IsHoldingItem;
-            if (flashlight) flashlight.enabled = Flashlight && !holdingItem;
-            if (hand) hand.gameObject.SetActive(Flashlight || holdingItem);
+            if (flashlight) flashlight.enabled = HasFlashlight && Flashlight && !holdingItem;
+            if (hand) hand.gameObject.SetActive((HasFlashlight && Flashlight) || holdingItem);
         }
 
         public bool TryToggleFlashlight()
         {
             bool holdingMannequinItem = _sceneBindings != null && _sceneBindings.MannequinPuzzle != null && _sceneBindings.MannequinPuzzle.IsHoldingItem;
-            if (IsPlayerMovementFrozen || IsInLocker || holdingMannequinItem) return false;
+            if (!HasFlashlight || IsPlayerMovementFrozen || IsInLocker || holdingMannequinItem) return false;
             Flashlight = !Flashlight;
             if (flashlight) flashlight.enabled = Flashlight;
             if (hand) hand.gameObject.SetActive(Flashlight);
             if (Audio != null) Audio.Spatial("P13_UI_Hover", PlayerPosition, 0.4f);
+            return true;
+        }
+
+        public bool IsLookingAtFlashlightPickup()
+        {
+            if (HasFlashlight || View == null || _sceneBindings == null || _sceneBindings.FlashlightPickup == null) return false;
+            var pickup = _sceneBindings.FlashlightPickup;
+            if (!pickup.activeInHierarchy) return false;
+
+            Ray ray = new Ray(View.transform.position, View.transform.forward);
+            RaycastHit hit;
+            if (Physics.Raycast(ray, out hit, 2.2f) || Physics.SphereCast(ray, 0.22f, out hit, 2.2f))
+            {
+                if (hit.collider != null && (hit.collider.gameObject == pickup || hit.collider.transform.IsChildOf(pickup.transform)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public bool TryPickupFlashlight()
+        {
+            if (HasFlashlight) return false;
+            HasFlashlight = true;
+            Flashlight = true;
+            _postFlashlightTimer = 0f;
+            if (_sceneBindings != null && _sceneBindings.FlashlightPickup != null)
+            {
+                _sceneBindings.FlashlightPickup.SetActive(false);
+            }
+            RestoreFlashlightAndHand();
+            if (Audio != null) Audio.Spatial("P13_UI_Hover", PlayerPosition, 0.55f);
             return true;
         }
 
@@ -265,6 +312,8 @@ namespace Piso13.Realidad
             coffeeDrinkTimer = 0f;
             coffeeTimerActive = false;
             coffeeHintShown = false;
+            _postFlashlightTimer = 0f;
+            _noFlashlightWarningCooldown = 0f;
 
             Gdd = GetComponent<P13GddDirector>() ?? gameObject.AddComponent<P13GddDirector>();
             Gdd.ResetSession(this);
@@ -295,7 +344,13 @@ namespace Piso13.Realidad
             View = _sceneBindings.View; flashlight = _sceneBindings.Flashlight; hand = _sceneBindings.Hand;
             PlayerPosition = _sceneBindings.PlayerSpawn.position;
             Yaw = _sceneBindings.PlayerSpawn.eulerAngles.y; Pitch = 0f; EyeHeight = 1.65f;
-            Flashlight = true; Crouched = false; IsSprinting = false;
+            bool requiresPickup = _sceneBindings.FlashlightPickup != null;
+            HasFlashlight = !requiresPickup;
+            Flashlight = HasFlashlight;
+            if (requiresPickup) _sceneBindings.FlashlightPickup.SetActive(true);
+            if (flashlight) flashlight.enabled = Flashlight;
+            if (hand) hand.gameObject.SetActive(Flashlight);
+            Crouched = false; IsSprinting = false;
             Enemy = _sceneBindings.Enemy; Enemy.Game = this;
             Enemy.SetupCharacter(); Enemy.ApplySpawnPosition(); Enemy.InitNavigation(World);
             Enemy.Pause(false); Enemy.gameObject.SetActive(false);
@@ -565,6 +620,35 @@ namespace Piso13.Realidad
             enemyGo.SetActive(false);
         }
 
+        public void TriggerRoundStartOrModal()
+        {
+            if (modalTriggered) return;
+
+            if (IsPhoneCallActive)
+            {
+                pendingAlertModal = true;
+                return;
+            }
+
+            // Si ya perdió antes y pulsó Reintentar, omite el panel "Ronda del piso 13" e inicia la ronda directo
+            if (HasLostOnce)
+            {
+                modalTriggered = true;
+                pendingAlertModal = false;
+                ShowModal = false;
+                ModalDismissed = true;
+                CursorLock(true);
+                if (HumanMaskAnomaly != null)
+                {
+                    HumanMaskAnomaly.OnAlertModalDismissed();
+                }
+                SpawnEnemy();
+                return;
+            }
+
+            TriggerAlertModal();
+        }
+
         public void TriggerAlertModal()
         {
             if (modalTriggered) return;
@@ -586,6 +670,12 @@ namespace Piso13.Realidad
 
         public void SpawnEnemy()
         {
+            if (DisableEnemyForTesting)
+            {
+                if (Enemy != null && Enemy.gameObject.activeSelf) Enemy.gameObject.SetActive(false);
+                Debug.Log("[P13RealidadGame] Modo prueba activo: guardia enemigo desactivado.");
+                return;
+            }
             if (Enemy != null)
             {
                 if (!Enemy.gameObject.activeSelf)
@@ -948,14 +1038,49 @@ namespace Piso13.Realidad
                 World.OfficeDoor.position += Vector3.right * Mathf.Sin(Time.unscaledTime * 61f) * DoorShake;
             }
 
-            // Temporizador de modal de advertencia a los 15 segundos
-            if (!modalTriggered && GameTime >= 15.0f)
+            // Control de salida del cuarto sin linterna (retroceso) y disparo de ronda (al salir o a los 30s tras recoger linterna)
+            if (_noFlashlightWarningCooldown > 0f) _noFlashlightWarningCooldown -= dt;
+            if (_sceneBindings != null && _sceneBindings.RoomExitTrigger != null && !IsInLocker && !CCTV)
             {
-                TriggerAlertModal();
-                if (ShowModal)
+                Bounds exitBounds = _sceneBindings.RoomExitTrigger.bounds;
+                bool inZ = PlayerPosition.z >= exitBounds.min.z - 0.30f && PlayerPosition.z <= exitBounds.max.z + 0.30f;
+                bool insideOrPastX = PlayerPosition.x >= exitBounds.min.x - 0.25f && PlayerPosition.x <= exitBounds.max.x + 0.35f;
+                if (inZ && insideOrPastX)
                 {
-                    CheckModalCloseInput();
-                    return;
+                    if (!HasFlashlight)
+                    {
+                        float pushBackX = exitBounds.min.x - 0.55f;
+                        PlayerPosition = new Vector3(Mathf.Min(PlayerPosition.x, pushBackX), PlayerPosition.y, PlayerPosition.z);
+                        if (_noFlashlightWarningCooldown <= 0f)
+                        {
+                            ShowNotification("Debo recoger mi linterna para empezar el turno", 3.0f);
+                            _noFlashlightWarningCooldown = 2.5f;
+                        }
+                    }
+                    else if (!modalTriggered)
+                    {
+                        TriggerRoundStartOrModal();
+                        if (ShowModal)
+                        {
+                            CheckModalCloseInput();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Si ya recogió la linterna pero no salió del cuarto en 30 segundos, iniciar la ronda automáticamente
+            if (HasFlashlight && !modalTriggered)
+            {
+                _postFlashlightTimer += dt;
+                if (_postFlashlightTimer >= PostFlashlightModalDelay)
+                {
+                    TriggerRoundStartOrModal();
+                    if (ShowModal)
+                    {
+                        CheckModalCloseInput();
+                        return;
+                    }
                 }
             }
 
@@ -1019,8 +1144,19 @@ namespace Piso13.Realidad
             // Manejo de controles
             HandleInput(dt);
 
-            // Tick del enemigo (solo si está activo en el mapa y no hay llamada activa)
-            if (Enemy != null && Enemy.gameObject.activeInHierarchy && !IsPhoneCallActive)
+            // Tick del enemigo (solo si no está desactivado en modo prueba, está activo y no hay llamada activa)
+            if (DisableEnemyForTesting)
+            {
+                if (Enemy != null && Enemy.gameObject.activeSelf)
+                {
+                    Enemy.gameObject.SetActive(false);
+                }
+            }
+            else if (Enemy != null && ModalDismissed && !Enemy.gameObject.activeSelf && Phase == GamePhase.Playing && !EndingSequenceTriggered)
+            {
+                SpawnEnemy();
+            }
+            else if (Enemy != null && Enemy.gameObject.activeInHierarchy && !IsPhoneCallActive)
             {
                 Enemy.Tick(dt);
             }
@@ -1284,8 +1420,14 @@ namespace Piso13.Realidad
                 {
                     bool interacted = false;
 
+                    // -1. Recoger la linterna inicial del cuarto
+                    if (!HasFlashlight && IsLookingAtFlashlightPickup())
+                    {
+                        interacted = TryPickupFlashlight();
+                    }
+
                     // 0. Interactuar con casillero (Locker) apuntando directamente a la puerta de frente
-                    if (View != null)
+                    if (!interacted && View != null)
                     {
                         Ray ray = new Ray(View.transform.position, View.transform.forward);
                         RaycastHit hit;
@@ -1581,6 +1723,13 @@ namespace Piso13.Realidad
                     CurrentInteractionPrompt = mannequinPrompt;
                     return;
                 }
+            }
+
+            // Prompt para recoger la linterna inicial del cuarto
+            if (!HasFlashlight && IsLookingAtFlashlightPickup())
+            {
+                CurrentInteractionPrompt = "[E] Recoger linterna";
+                return;
             }
 
             if (View != null)
@@ -1964,7 +2113,7 @@ namespace Piso13.Realidad
                 }
                 else
                 {
-                    hand.gameObject.SetActive(Flashlight || holdingItem);
+                    hand.gameObject.SetActive((HasFlashlight && Flashlight) || holdingItem);
                     float amp = Crouched ? 0.00065f : IsSprinting ? 0.013f : 0.004f;
                     var desired = new Vector3(Mathf.Sin(headPhase) * amp * 0.6f, Mathf.Cos(headPhase * 2) * amp, Mathf.Sin(headPhase * 2) * amp * 0.3f);
 
@@ -1977,7 +2126,7 @@ namespace Piso13.Realidad
                 }
             }
 
-            if (flashlight) flashlight.enabled = Flashlight && !holdingItem && !hideHandAndLight;
+            if (flashlight) flashlight.enabled = HasFlashlight && Flashlight && !holdingItem && !hideHandAndLight;
         }
 
         public void OnPhoneCallStarted()
@@ -2004,10 +2153,10 @@ namespace Piso13.Realidad
             RestoreFlashlightAndHand();
 
             // Si contestó antes de que apareciera el cartel, recién ahí aparece tras terminar la llamada
-            if (pendingAlertModal || (!modalTriggered && GameTime >= 15f))
+            if (pendingAlertModal || (!modalTriggered && HasFlashlight && _postFlashlightTimer >= PostFlashlightModalDelay))
             {
                 pendingAlertModal = false;
-                TriggerAlertModal();
+                TriggerRoundStartOrModal();
             }
             else if (ModalDismissed && Enemy != null && Enemy.gameObject.activeSelf)
             {
@@ -2028,7 +2177,7 @@ namespace Piso13.Realidad
         {
             if (FourAnomaliesCompleted) return;
             FourAnomaliesCompleted = true;
-            ShowNotification("Se puede acceder a un nuevo lugar", 4.5f);
+            ShowNotification("Se ha desbloqueado un nuevo lugar. Las anomalías han aumentado.", 5.0f);
 
             if (Enemy != null)
             {
@@ -2299,6 +2448,7 @@ namespace Piso13.Realidad
             }
 
             Phase = GamePhase.Capture;
+            HasLostOnce = true;
             CCTV = false;
             captureTime = 0f;
             IsPlayerMovementFrozen = true;
@@ -2337,6 +2487,7 @@ namespace Piso13.Realidad
         public void LoadMainMenu()
         {
             if (Menus != null && Phase == GamePhase.Playing) { Menus.ShowTitle(); return; }
+            HasLostOnce = false;
             Time.timeScale = 1; AudioListener.pause = false;
             CursorLock(false);
             if (Audio != null)

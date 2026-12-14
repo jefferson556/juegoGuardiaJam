@@ -430,7 +430,6 @@ namespace Piso13.Realidad
             IsOccupied = true;
             IsTransitioning = false;
             game.SetLockerHidden(true);
-            game.ShowNotification("Te has escondido en el casillero. [E] Salir", 2.0f);
         }
 
         private IEnumerator ExitRoutine(P13RealidadGame game)

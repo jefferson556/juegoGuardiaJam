@@ -34,6 +34,11 @@ namespace Piso13.Realidad
         [Header("Puzzle de maniquíes (opcional)")]
         [SerializeField] private P13MannequinPuzzle _mannequinPuzzle;
         public P13MannequinPuzzle MannequinPuzzle => _mannequinPuzzle;
+        [Header("Inicio de turno (opcional)")]
+        [SerializeField] private GameObject _flashlightPickup;
+        [SerializeField] private BoxCollider _roomExitTrigger;
+        public GameObject FlashlightPickup => _flashlightPickup;
+        public BoxCollider RoomExitTrigger => _roomExitTrigger;
         private Snapshot[] _snapshots;
         private struct Snapshot { public Transform Transform; public Vector3 Position, Scale; public Quaternion Rotation; public bool Active; }
         public Transform WorldRoot => _worldRoot;

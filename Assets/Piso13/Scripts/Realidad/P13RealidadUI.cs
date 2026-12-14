@@ -7,6 +7,8 @@ namespace Piso13.Realidad
     public sealed class P13RealidadUI : MonoBehaviour
     {
         public P13RealidadGame Game;
+        [Tooltip("Cuando está activo (gestionado automáticamente por HUDController), oculta HUD/Modal de OnGUI conservando CCTV y Fin de Demo.")]
+        public bool UseModernUGUI = false;
 
         const float Width = 1152f;
         const float Height = 720f;
@@ -120,6 +122,9 @@ namespace Piso13.Realidad
                 CamerasView();
                 return;
             }
+
+            // Si la nueva UI uGUI/TextMeshPro está activa, omite HUD y Modal de OnGUI conservando CCTV, Capture y DemoEnded
+            if (UseModernUGUI) return;
 
             // HUD de Juego
             HUD();

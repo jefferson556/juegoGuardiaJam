@@ -280,6 +280,26 @@ namespace Piso13.Realidad
             isCallInProgress = false;
         }
 
+        public bool CanSkipCall => isCallInProgress && Game != null && !Game.EndingSequenceTriggered && P13RealidadGame.HasLostOnce;
+
+        public bool SkipCall()
+        {
+            if (!CanSkipCall) return false;
+            StopAllCoroutines();
+            if (callSource != null)
+            {
+                callSource.Stop();
+                if (HangupClip != null) callSource.PlayOneShot(HangupClip, 0.7f);
+            }
+            isCallInProgress = false;
+            if (Game != null)
+            {
+                Game.SpawnClockPentagramAnomaly();
+                Game.OnPhoneCallEnded();
+            }
+            return true;
+        }
+
         public string GetReportPrompt()
         {
             return "Teléfono Vintage: ¿Deseas reportar que encontraste una anomalía? [R]";

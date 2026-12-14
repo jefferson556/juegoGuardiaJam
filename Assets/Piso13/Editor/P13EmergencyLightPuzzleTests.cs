@@ -309,7 +309,7 @@ namespace Piso13.Editor
             game.Sleep = 80f;
             game.OnFourAnomaliesCompleted();
             Assert(game.FourAnomaliesCompleted && !game.EndingSequenceTriggered, "4 anomalías no deben disparar todavía la llamada final");
-            Assert(game.NotificationMessage == "Se puede acceder a un nuevo lugar", "Falta mensaje 'Se puede acceder a un nuevo lugar'");
+            Assert(game.NotificationMessage.Contains("desbloqueado un nuevo lugar"), "Falta mensaje de nuevo lugar desbloqueado");
             Assert(enemy.ActivePatrolMode == EnemyPatrolMode.AllAnomaliesPatrol1To9, "Tras 4 anomalías debe activar AllAnomaliesPatrol1To9");
             Assert(enemy.CurrentPatrolNodeIndex >= 1 && enemy.CurrentPatrolNodeIndex <= 9 && enemy.CurrentPatrolNodeIndex != 7,
                 "AllAnomaliesPatrol1To9 eligió nodo fuera de 1..9 o usó Patrulla_7 cerrada: " + enemy.CurrentPatrolNodeIndex);
