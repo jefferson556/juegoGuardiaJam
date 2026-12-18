@@ -154,7 +154,7 @@ namespace Turno0313.EditorTools {
      case 33:if(!Walk(d,new Vector3(0,0,-7.4f),dt))return;Aim(d,new Vector3(0,1.2f,-8.85f));Next();break;
      case 34:if(now-stepStarted<.3)return;Need(d.FindAimedTarget()==Get(PrologueTarget.Kind.Exit),"Exit not selectable");Press(UnityEngine.InputSystem.Key.E);Next();break;
      case 35:Release();if(d.Current!=PrologueDirector.Phase.Complete)return;Need(d.exitDoor.IsOpen&&d.exitDoor.OpenCount==1,"Exit finishes before opening");Need(errors=="",errors);Pass("Full route completes through animated exit without runtime errors");Shot("complete");Next();break;
-     case 36:if(now-stepStarted<.3)return;d.ContinueToMainGame();Next();break;
+     case 36:Next();break;
     }
    }catch(Exception e){Finish("FAIL",e.ToString());}
   }

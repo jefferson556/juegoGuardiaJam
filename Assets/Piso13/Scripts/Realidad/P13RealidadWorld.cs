@@ -245,6 +245,13 @@ namespace Piso13.Realidad
             }
         }
 
+        public void AddLight(Light light, float intensity)
+        {
+            light.intensity = intensity;
+            Lights.Add(light);
+            baseIntensities[light] = intensity;
+        }
+
         public void UpdateLights(Vector3 observer, int budget, float multiplier, float brightness, float dt = -1f)
         {
             int count = Lights.Count;

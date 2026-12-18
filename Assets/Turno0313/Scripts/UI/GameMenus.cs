@@ -19,9 +19,10 @@ namespace Turno0313
         bool autoActivate = true, playerHadControl, confirmNew;
         public bool HasSession { get; private set; }
         public static bool StartOnNextLoad;
+        internal static bool FromPrologue;
         public MenuKit Kit => kit;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetSession() { StartOnNextLoad = false; }
+        static void ResetSession() { StartOnNextLoad = FromPrologue = false; }
 
         void Awake()
         {
@@ -34,9 +35,13 @@ namespace Turno0313
             if (showTitle)
             {
                 ShowTitle();
-                if (StartOnNextLoad) { StartOnNextLoad = false; StartGame(); }
+                if (StartOnNextLoad || FromPrologue) { StartOnNextLoad = false; StartGame(); }
             }
-            else HasSession = true;
+            else
+            {
+                HasSession = true;
+                if (FromPrologue) BeginJournal();
+            }
         }
 
         void OnDestroy()
@@ -72,7 +77,7 @@ namespace Turno0313
             if (!OnTitle)
                 return;
             OnTitle = false;
-            NightJournal.NewGame();
+            BeginJournal();
             HasSession = true;
             Time.timeScale = 1;
             AudioListener.pause = false;
@@ -87,6 +92,14 @@ namespace Turno0313
             if (PlayerController.Instance)
                 PlayerController.Instance.SetControl(true);
             GameMessages.Show("{Move} moverse · {Interact} interactuar · {Report} reportar · {Flashlight} linterna · {Notes} bitácora · {Pause} pausa", 6f);
+        }
+
+        static void BeginJournal()
+        {
+            NightJournal.NewGame();
+            if (!FromPrologue) return;
+            FromPrologue = false;
+            NightJournal.Record("prologo-silla", "Silla de la sala de reuniones", "Prólogo", "Observación directa");
         }
 
         public void SetPaused(bool paused)

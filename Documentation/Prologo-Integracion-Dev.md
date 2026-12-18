@@ -1,19 +1,34 @@
 # Prólogo y cajetín integrados sobre Dev
 
-Base de integración: `74a9a2a759f07d91a81951a730e6633ca3dfad12`.
+Base del prólogo original en Dev · `74a9a2a759f07d91a81951a730e6633ca3dfad12`.
 Unity: **6000.5.5f1**. Cinemachine: **3.1.8**.
 
 ## Escenas y recorrido
 
 La primera escena de Build Settings es `Assets/Turno0313/Prologue/Prologo.unity`.
 Su menú inicia el prólogo: cinemática, teléfono y voz del contratista, recogida de
-llaves/libreta/linterna, apagón, puerta de reuniones, silla, registro persistente
-en la libreta y salida. Gabriel conserva texto, sin doblaje.
+llaves/libreta/linterna, apagón, puerta de reuniones, silla, registro en la libreta
+durante la partida y salida. Gabriel conserva texto, sin doblaje.
 
-Al finalizar, **CONTINUAR AL JUEGO** carga `Turno_Piso13`, la entrada que Dev ya
-utilizaba, e inicia la partida con su opción existente `StartOnNextLoad`, sin
-mostrar un segundo menú de inicio. Su secuencia original continúa hacia `Piso13 Realidad`. No se sustituyen
-los actos, menús ni el final existentes.
+Al abrir la salida con **E**, el prólogo carga automáticamente `Turno_Piso13`.
+La primera anotación de la silla pasa a la libreta de la partida. El turno
+conserva la secuencia de Sueño y cámaras que conduce a `Piso13 Realidad`.
+
+## Noche 3 y planta administrativa
+
+La ampliación parte de `Dev` en `605335ed`. Para probar directamente el ascensor,
+abre `Assets/Piso13/Scenes/Piso13 Realidad.unity` en Play Mode, recoge la linterna
+y ve al ascensor de CAM 03. Mira las puertas y pulsa **E**. Al llegar al piso 12,
+gira hacia el pasillo. **E** abre y cierra cada una de las doce salas y permite
+regresar desde el mismo ascensor.
+
+Los objetos se generan al cargar la partida. En la jerarquía de Realidad están
+en `Piso13_Realidad_World/Noche 3/Utilería de oficina`. Para ajustar posiciones
+edita `P13OfficeDressing.cs`. El prólogo tiene su propia distribución. Sueño y
+Realidad comparten las posiciones del piso 13. Los modelos de `EscenarioPasillo`
+se cargan desde `Resources/Models/masElementos`, sin importar otra cámara ni
+otra iluminación de escena. Las impresoras se ensamblan en `P13NightGeometry.cs`
+con los acabados de la caseta. Las botellas, latas y papeles dejan libre el paso.
 
 El prólogo utiliza su propio perfil gráfico en
 `Assets/Turno0313/Resources/PrologueRendering`. Al cambiar de escena se restaura
@@ -42,6 +57,18 @@ no se copian sobre los sistemas nuevos de Dev.
 
 ## Comprobaciones reproducibles
 
+Desde la raíz del proyecto, con el editor cerrado, ejecuta el binario de Unity
+con los argumentos siguientes para validar la conexión de escenas y los pisos.
+
+```sh
+-batchmode -projectPath "$PWD" -executeMethod Piso13.Editor.NightAccessChecks.Run -logFile "$PWD/Unity-Noche3.log"
+```
+
+La prueba comienza en el último objetivo del prólogo, salta a cámaras y activa
+la secuencia final. En Realidad usa la tecla E simulada para el ascensor y la
+lógica de interacción y colisiones para las puertas. El informe y las capturas
+se guardan en `BuildChecks/Noche3/`. Las pruebas de menú se ejecutan por separado.
+
 - `Turno 03:13 > Pruebas > Prólogo puerta y apagón`: recorrido, interacción con
   E/F, llamada, libreta, puertas y transición al juego completo.
 - `Turno 03:13 > Pruebas > Prólogo cámaras cinematográficas`: los cinco planos,
@@ -54,7 +81,7 @@ Los resultados se escriben en `BuildChecks`. Las pruebas no guardan la escena
 Realidad. Los estados de reproducción de audio no equivalen a una prueba de
 escucha en altavoces.
 
-## Resultado de esta integración
+## Resultados históricos del prólogo original
 
 Comprobaciones ejecutadas en Unity 6000.5.5f1:
 

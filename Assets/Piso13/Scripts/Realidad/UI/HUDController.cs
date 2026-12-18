@@ -108,7 +108,7 @@ namespace Piso13.Realidad.UI
             bool circuitOpen = _game.Gdd != null && _game.Gdd.CircuitOpen;
             bool isPlaying = _game.Phase == P13RealidadGame.GamePhase.Playing;
             bool showRoundIntro = isPlaying && _game.ShowModal && !circuitOpen && !_game.CCTV;
-            bool showHud = isPlaying && !_game.ShowModal && !_game.CCTV && !circuitOpen;
+            bool showHud = isPlaying && _game.Access?.Travelling != true && !_game.ShowModal && !_game.CCTV && !circuitOpen;
 
             // Detectar reinicio de sesión (GameTime vuelve a ~0)
             if (_lastPhase != _game.Phase && _game.Phase == P13RealidadGame.GamePhase.Playing)
@@ -205,8 +205,10 @@ namespace Piso13.Realidad.UI
 
         void UpdateTopLeft(int found, int total)
         {
-            if (_game.Minute != _lastMinute)
+            int floor = _game.Access?.Floor ?? 13;
+            if (_game.Minute != _lastMinute || _floorNumber != floor)
             {
+                _floorNumber = floor;
                 _lastMinute = _game.Minute;
                 int hour = (_game.Minute / 60) % 24;
                 int minute = _game.Minute % 60;

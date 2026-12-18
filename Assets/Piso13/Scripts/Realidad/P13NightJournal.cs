@@ -10,7 +10,7 @@ namespace Piso13.Realidad
         public bool Open { get; private set; }
         readonly NightJournalView view = new NightJournalView();
         bool Available => Game && Game.Phase == P13RealidadGame.GamePhase.Playing &&
-            !Game.CCTV && !Game.ShowModal && !Game.IsPhoneCallActive && !Game.EndingSequenceTriggered &&
+            Game.Access?.Travelling != true && !Game.CCTV && !Game.ShowModal && !Game.IsPhoneCallActive && !Game.EndingSequenceTriggered &&
             !(Game.Gdd && Game.Gdd.CircuitOpen) &&
             !(Game.Menus && (Game.Menus.Paused || Game.Menus.OnTitle));
         void Update()

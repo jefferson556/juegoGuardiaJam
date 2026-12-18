@@ -163,16 +163,18 @@ namespace Turno0313 {
     case PrologueTarget.Kind.Notebook:if(Current!=Phase.Notebook)return false;t.gameObject.SetActive(false);HasNotebook=true;Current=power?Phase.Flashlight:Phase.Patrol;OpenNotes();break;
     case PrologueTarget.Kind.Flashlight:if(Current!=Phase.Flashlight||!power)return false;t.gameObject.SetActive(false);power.Collect();Current=Phase.Patrol;break;
     case PrologueTarget.Kind.OfficeDoor:if(Current!=Phase.Patrol||!HasKeys||!officeDoor||officeDoor.OpenRequested)return false;officeDoor.Open();subtitle="Gabriel: Estas llaves abren la sala de reuniones.";break;
-    case PrologueTarget.Kind.Exit:if(Current!=Phase.Exit)return false;if(exitDoor){StartCoroutine(Leave());}else{Current=Phase.Complete;player.SetControl(false);}break;
+    case PrologueTarget.Kind.Exit:if(Current!=Phase.Exit)return false;StartCoroutine(Leave());break;
     default:return false;
    }
    RefreshHighlights();return true;
   }
   public void NotifyPowerCut(){subtitle="Gabriel: Se fue la luz... Tengo la linterna. [F] Encender / apagar";}
   IEnumerator Leave(){
-   busy=true;target=null;player.SetControl(false);RefreshHighlights();exitDoor.Open();
-   while(!exitDoor.IsOpen)yield return null;
+   busy=true;target=null;player.SetControl(false);RefreshHighlights();
+   if(exitDoor){exitDoor.Open();while(!exitDoor.IsOpen)yield return null;}
    Current=Phase.Complete;busy=false;subtitle="";RefreshHighlights();
+   yield return new WaitForSecondsRealtime(1.25f);
+   ContinueToMainGame();
   }
   IEnumerator Call(){
    if(phoneRing)phoneRing.Stop();
@@ -205,10 +207,11 @@ namespace Turno0313 {
   }
   public void CloseNotes(){if(notes)player.View.fieldOfView=viewFovBeforeNotes;notes=false;carriedNotebook.Hide();player.SetControl(!paused&&Current!=Phase.Arrival&&Current!=Phase.Complete);}
   public void ContinueToMainGame(){
-   if(Current!=Phase.Complete)return;
+   if(Current!=Phase.Complete||busy)return;
+   busy=true;
    Time.timeScale=1;AudioListener.pause=false;
-   GameMenus.StartOnNextLoad=true;
-   SceneManager.LoadScene(MenuKit.TitleScene);
+   GameMenus.FromPrologue=true;
+   SceneManager.LoadSceneAsync(MenuKit.TitleScene);
   }
   void SaveCompletedNote(){
    if(Current!=Phase.Report || !carriedNotebook.HasRecordedEntry || chairTime<chairClip.length)return;
@@ -226,19 +229,24 @@ namespace Turno0313 {
   void RefreshHighlights(){if(objects==null)return;foreach(var o in objects){var h=o.GetComponent<PrologueHighlight>();if(h)h.SetHighlighted(IsObjective(o));}}
   public string Prompt(PrologueTarget t){
    if(!t||!IsObjective(t))return "";
-   switch(t.kind){case PrologueTarget.Kind.Keys:return "[E] Recoger llaves";case PrologueTarget.Kind.Phone:return "[E] Atender al contratista";case PrologueTarget.Kind.Notebook:return "[E] Llevar la libreta";case PrologueTarget.Kind.Exit:return "[E] Abrir puerta y terminar prólogo";case PrologueTarget.Kind.Flashlight:return "[E] Recoger linterna";case PrologueTarget.Kind.OfficeDoor:return "[E] Usar llaves y abrir puerta";}return "";
+   switch(t.kind){case PrologueTarget.Kind.Keys:return "[E] Recoger llaves";case PrologueTarget.Kind.Phone:return "[E] Atender al contratista";case PrologueTarget.Kind.Notebook:return "[E] Llevar la libreta";case PrologueTarget.Kind.Exit:return "[E] Abrir puerta y comenzar el turno";case PrologueTarget.Kind.Flashlight:return "[E] Recoger linterna";case PrologueTarget.Kind.OfficeDoor:return "[E] Usar llaves y abrir puerta";}return "";
   }
   void OnGUI(){
    if(heading==null){heading=new GUIStyle(GUI.skin.label){fontSize=36,fontStyle=FontStyle.Bold,wordWrap=true};body=new GUIStyle(GUI.skin.label){fontSize=22,wordWrap=true};small=new GUIStyle(GUI.skin.label){fontSize=16,wordWrap=true};}
    heading.normal.textColor=body.normal.textColor=small.normal.textColor=MenuKit.Ink;
    GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(Screen.width/1280f,Screen.height/720f,1));
-   if(title||paused||Current==Phase.Complete){
+   if(Current==Phase.Complete){
+    GUI.DrawTexture(new Rect(0,0,1280,720),Texture2D.blackTexture);
+    GUI.Label(new Rect(435,310,560,110),"03:13  ·  PISO 13",heading);
+    return;
+   }
+   if(title||paused){
     MenuKit.Panel(new Rect(0,0,1280,720),.94f);
     heading.normal.textColor=MenuKit.TitleRed;
     GUI.Label(new Rect(90,100,1000,60),"PISO 13 · PRÓLOGO",heading);
     MenuFill(new Rect(90,163,300,3),MenuKit.Accent);
-    GUI.Label(new Rect(90,175,900,90),Current==Phase.Complete?"La primera anomalía quedó registrada.\nFin del prólogo.":paused?"Pausa":"Gabriel Salcedo comienza su primer turno.\nEscucha al contratista y registra cualquier anomalía.",body);
-    if(MenuButton(new Rect(90,300,300,55),title?"COMENZAR":paused?"CONTINUAR":"CONTINUAR AL JUEGO")){if(title)Begin();else if(paused)SetPaused(false);else ContinueToMainGame();}
+    GUI.Label(new Rect(90,175,900,90),paused?"Pausa":"Gabriel Salcedo comienza su primer turno.\nEscucha al contratista y registra cualquier anomalía.",body);
+    if(MenuButton(new Rect(90,300,300,55),title?"COMENZAR":"CONTINUAR")){if(title)Begin();else SetPaused(false);}
     if(!paused)GUI.Label(new Rect(90,390,1000,80),"WASD · moverse     Ratón · mirar     E · interactuar\nTab · libreta     F · linterna     Esc · pausa",body);return;
    }
    GUI.Box(new Rect(20,20,790,65),"");GUI.Label(new Rect(38,31,755,55),Current==Phase.Patrol&&officeDoor&&!officeDoor.OpenRequested?"Usa las llaves para abrir la sala de reuniones [E]":busy&&Current==Phase.Phone?"Escucha al contratista":goals[(int)Current],body);

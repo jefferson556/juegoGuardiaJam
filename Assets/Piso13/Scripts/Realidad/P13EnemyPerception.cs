@@ -44,6 +44,7 @@ namespace Piso13.Realidad
             realitySpeedMultiplier = 1.0f;
 
             if (game == null) return;
+            if (game.Access?.Floor == 12) { Reset(); return; }
 
             float reality = Mathf.Clamp(game.Sleep, 0f, 100f);
 

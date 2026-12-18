@@ -98,6 +98,14 @@ namespace Piso13.Realidad
             // Matriz virtual responsiva 1152x720
             GUI.matrix = Matrix4x4.Scale(new Vector3(Screen.width / Width, Screen.height / Height, 1));
 
+            if (Game.Access != null && Game.Access.Travelling)
+            {
+                Panel(new Rect(0, 0, Width, Height), Game.Access.Fade);
+                if (Game.Access.Fade > .9f)
+                    GUI.Label(new Rect(0, Height / 2 - 30, Width, 60), "PISO " + Game.Access.Destination, title);
+                return;
+            }
+
             if (Game.Phase == P13RealidadGame.GamePhase.DemoEnded)
             {
                 DemoEndedScreen();
@@ -164,7 +172,7 @@ namespace Piso13.Realidad
             Panel(new Rect(22, 18, 300, showAnomalies ? 75 : 55), 0.78f);
             int hour = (Game.Minute / 60) % 24;
             int minute = Game.Minute % 60;
-            GUI.Label(new Rect(37, 26, 280, 28), string.Format("{0:00}:{1:00} AM  ·  PISO 12", hour, minute), heading);
+            GUI.Label(new Rect(37, 26, 280, 28), string.Format("{0:00}:{1:00} AM  ·  PISO {2}", hour, minute, Game.Access.Floor), heading);
             if (showAnomalies)
             {
                 GUI.Label(new Rect(37, 57, 280, 26), "Anomalías " + ending.Found + "/" + ending.Total, small);

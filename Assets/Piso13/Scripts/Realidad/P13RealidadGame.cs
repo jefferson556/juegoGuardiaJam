@@ -207,6 +207,7 @@ namespace Piso13.Realidad
 
         // Componentes internos
         public P13GddDirector Gdd { get; private set; }
+        public P13NightAccess Access { get; private set; }
         public Light PuzzleFlashlight => flashlight;
         public Transform FirstPersonHand => hand;
         Light flashlight;
@@ -317,10 +318,16 @@ namespace Piso13.Realidad
 
             Gdd = GetComponent<P13GddDirector>() ?? gameObject.AddComponent<P13GddDirector>();
             Gdd.ResetSession(this);
+            if (Access == null || Access.World != World)
+            {
+                Access?.Dispose();
+                Access = new P13NightAccess(this);
+            }
+            Access.Reset();
+            CurrentInteractionPrompt = "";
             CursorLock(true);
 
-            // Mensaje al despertar frente a la cama con duración exacta de 3 segundos
-            ShowNotification("Estás despierto, hora de empezar tu turno.", 3.0f);
+            ShowNotification("Noche 3 · Busca la linterna. El ascensor de CAM 03 lleva al piso 12.", 5f);
         }
 
         bool InitializeEditableScene()
@@ -412,6 +419,7 @@ namespace Piso13.Realidad
 
         void OnDestroy()
         {
+            Access?.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -1021,6 +1029,13 @@ namespace Piso13.Realidad
                 return;
             }
 
+            if (Access.Travelling)
+            {
+                Access.TickLift(dt);
+                World.UpdateLights(PlayerPosition, 6, 1, 1f, dt);
+                return;
+            }
+            Access.TickDoors(dt);
             GameTime += dt;
 
             // Avance del reloj: 1 segundo real = 1 minuto de juego
@@ -1143,6 +1158,7 @@ namespace Piso13.Realidad
 
             // Manejo de controles
             HandleInput(dt);
+            if (Access.Travelling) return;
 
             // Tick del enemigo (solo si no está desactivado en modo prueba, está activo y no hay llamada activa)
             if (DisableEnemyForTesting)
@@ -1506,6 +1522,7 @@ namespace Piso13.Realidad
                         interacted = _sceneBindings.MannequinPuzzle.TryInteract(this);
                     }
 
+                    if (!interacted && Access.TryInteract()) return;
                     // 3. Interactuar con la puerta
                     if (!interacted)
                     {
@@ -1556,7 +1573,7 @@ namespace Piso13.Realidad
                     Audio.Spatial("P13_PlayerStep_" + stepNum, PlayerPosition, Crouched ? 0.2f : IsSprinting ? 0.7f : 0.45f);
 
                     // Alertas sonoras al enemigo por pisadas
-                    if (Enemy != null && !Crouched)
+                    if (Enemy != null && !Crouched && Access.Floor == 13)
                     {
                         Enemy.AlertNoise(PlayerPosition, IsSprinting ? 0.75f : 0.35f);
                     }
@@ -1568,7 +1585,7 @@ namespace Piso13.Realidad
 
         static readonly Collider[] _physHitBuffer = new Collider[16];
 
-        Vector3 ResolvePhysicalCollisions(Vector3 fromPos, Vector3 targetPos, float radius)
+        public Vector3 ResolvePhysicalCollisions(Vector3 fromPos, Vector3 targetPos, float radius)
         {
             Vector3 delta = targetPos - fromPos;
             if (delta.sqrMagnitude < 0.000001f) return targetPos;
@@ -1591,6 +1608,7 @@ namespace Piso13.Realidad
 
         bool HasSolidPhysicalCollision(Vector3 checkPos, float radius)
         {
+            if (World.IsFloor12(checkPos) && !World.CanStand(checkPos, radius)) return true;
             // PlayerPosition en el juego está a nivel del centro/torso (~0.8m) respecto al suelo (~0m)
             // Para una persona de pie, los centros esféricos de la cápsula van desde ~0.35m hasta ~1.45m de altura mundial
             float bottomY = 0.35f;
@@ -1822,6 +1840,8 @@ namespace Piso13.Realidad
                 }
             }
 
+            var accessPrompt = Access.Prompt();
+            if (accessPrompt != null) { CurrentInteractionPrompt = accessPrompt; return; }
             Vector3 officeDoorCenter;
             if (CanInteractOfficeDoor(out officeDoorCenter))
             {
