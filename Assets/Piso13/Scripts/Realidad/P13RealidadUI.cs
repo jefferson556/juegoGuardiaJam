@@ -380,6 +380,9 @@ namespace Piso13.Realidad
             GUI.Label(new Rect(0, 310, Width, 40), "«Nunca estuviste despierto o si ?»", quoteStyle);
             GUI.Label(new Rect(0, 380, Width, 35), "FIN DE LA DEMO", endStyle);
 
+            var credit = new GUIStyle(endStyle) { fontSize = 15, fontStyle = FontStyle.Normal };
+            GUI.Label(new Rect(0, 570, Width, 30), Turno0313.CreditsRoll.ChaseMusic, credit);
+
             // 3. Botón para volver al menú principal
             GUIStyle btnStyle = new GUIStyle(GUI.skin.button)
             {

@@ -6,8 +6,9 @@ namespace Turno0313
     // They close the game at the end of Jefferson's scene (P13RealidadEnding). Call Draw() from OnGUI.
     public static class CreditsRoll
     {
+        public const string ChaseMusic = "It’s Time To Run  ·  Patrick de Arteaga  ·  https://patrickdearteaga.com";
         // The first line is the title.
-        public const string Text = "TURNO 03:13\n\nPROGRAMACIÓN\nJohn Orellana\nMiguel Navarrete\nJefferson Perez\n\nDISEÑO Y ARTE\nIvo Chiriboga\nElvis Reyes B\n\nQA Y PRODUCCIÓN\nGiovanni Bauz\n\nHecho para la jam «Something's Off»\n\nGracias por jugar";
+        public const string Text = "TURNO 03:13\n\nPROGRAMACIÓN\nJohn Orellana\nMiguel Navarrete\nJefferson Perez\n\nDISEÑO Y ARTE\nIvo Chiriboga\nElvis Reyes B\n\nQA Y PRODUCCIÓN\nGiovanni Bauz\n\nMÚSICA DE PERSECUCIÓN\n" + ChaseMusic + "\n\nHecho para la jam «Something's Off»\n\nGracias por jugar";
         // The credits music, from Resources (the same as the menu).
         public const string Music = "Audio/P13_Menu_Ulrich";
         const float Speed = 60;

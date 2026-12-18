@@ -10,6 +10,10 @@ namespace Piso13.Realidad
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         AudioSource menu, ui, breath, step, hum, dialogue, rainAmbient;
         AudioSource[] rains;
+        AudioSource arrival, chase;
+        AudioLowPassFilter lockerFilter;
+        float chaseLevel, muffling;
+        bool pursuing;
         readonly List<AudioSource> spatial = new List<AudioSource>();
         readonly Dictionary<string, AudioSource> doors = new Dictionary<string, AudioSource>();
         int spatialIndex;
@@ -23,11 +27,25 @@ namespace Piso13.Realidad
         {
             settings = s;
             if (menu != null) return;
-            menu = Source("Música", false);
+            menu = Source("Música", false, "Music");
             menu.clip = Clip("P13_Menu_Ulrich");
             menu.loop = true;
             menu.volume = 0;
             menu.Play();
+
+            arrival = Source("Aparición de Esteban", true);
+            arrival.clip = Resources.Load<AudioClip>("Audio/Esteban_Muestra_pasillo");
+            // La muestra ya contiene la aproximación. Conservar parte de la señal a distancia.
+            arrival.spatialBlend = .48f;
+            arrival.minDistance = 4f;
+            arrival.dopplerLevel = 0f;
+            chase = Source("Persecución", false, "Music");
+            chase.clip = Resources.Load<AudioClip>("Audio/ItsTimeToRun");
+            chase.loop = true;
+            if (!chase.TryGetComponent(out lockerFilter))
+                lockerFilter = chase.gameObject.AddComponent<AudioLowPassFilter>();
+            lockerFilter.lowpassResonanceQ = 1f;
+            StopEsteban();
 
             ui = Source("UI", false);
             breath = Source("Respiración", false);
@@ -60,11 +78,12 @@ namespace Piso13.Realidad
         public void ResetSession()
         {
             foreach (var source in GetComponentsInChildren<AudioSource>(true)) source.Stop();
+            StopEsteban();
             spatialIndex = 0; thunderTimer = 25f; menuWanted = false; menuVolume = 0f;
             SetGameplay(true);
         }
 
-        AudioSource Source(string name, bool space)
+        AudioSource Source(string name, bool space, string channel = null)
         {
             var existing = transform.Find("Audio_" + name);
             var o = existing != null ? existing.gameObject : new GameObject("Audio_" + name);
@@ -72,7 +91,7 @@ namespace Piso13.Realidad
             var a = o.GetComponent<AudioSource>();
             if (a == null) a = o.AddComponent<AudioSource>();
             a.playOnAwake = false;
-            string channel = name == "Música" ? "Music" : name == "Diálogo" ? "Voices" : name.StartsWith("Lluvia") || name == "Ventilación" ? "Ambience" : "Effects";
+            channel ??= name == "Diálogo" ? "Voices" : name.StartsWith("Lluvia") || name == "Ventilación" ? "Ambience" : "Effects";
             Turno0313.DemoSettingsRuntime.Route(a, channel);
             a.spatialBlend = space ? 1 : 0;
             if (space)
@@ -82,6 +101,81 @@ namespace Piso13.Realidad
                 a.maxDistance = 22f;
             }
             return a;
+        }
+
+        internal void PlayEstebanArrival(Vector3 position)
+        {
+            if (!gameplay || !arrival.clip) return;
+            arrival.transform.position = position;
+            arrival.volume = .86f * settings.master * settings.effects;
+            arrival.Play();
+        }
+
+        // Dos caídas suaves al aparecer y tres al compás de los golpes del WAV.
+        // Sólo modula las luces de ambiente que administra el mundo.
+        internal float ArrivalLightLevel()
+        {
+            if (!arrival || !arrival.isPlaying) return 1f;
+            float t = arrival.time;
+            float Dip(float center, float depth)
+            {
+                float distance = Mathf.Abs(t - center) / .16f;
+                return depth * Mathf.SmoothStep(1f, 0f, distance);
+            }
+            return 1f - Dip(.16f, .69f) - Dip(.65f, .48f)
+                      - Dip(5.58f, .42f) - Dip(6.22f, .36f) - Dip(7.23f, .57f);
+        }
+
+        internal void UpdateEsteban(P13RealidadGame game, float dt)
+        {
+            if (!gameplay || dt <= 0f || AudioListener.pause) return;
+            var enemy = game.Enemy;
+            if (game.Captured || game.EndingSequenceTriggered || game.IsPhoneCallActive ||
+                game.DisableEnemyForTesting || !enemy || !enemy.isActiveAndEnabled ||
+                game.Access == null || game.Access.Travelling || game.Access.Floor != 13 ||
+                !enemy.IsHunting || enemy.State == RealidadEnemyState.Dormant)
+            {
+                if (pursuing || chaseLevel > 0f || arrival.isPlaying) StopEsteban();
+                return;
+            }
+
+            // IsHunting también está activo durante la patrulla. Sólo una caza inicia la música.
+            bool hidden = game.IsInLocker && !enemy.SeesPlayer && P13LockerHidingSpot.CurrentOccupiedLocker;
+            bool chasing = enemy.State == RealidadEnemyState.Hunting;
+            bool searching = enemy.State == RealidadEnemyState.Investigating;
+            pursuing = chasing || (pursuing && (enemy.State == RealidadEnemyState.AtDoor || (searching && hidden)));
+            if (pursuing && !chase.isPlaying && chase.clip)
+                chase.Play();
+
+            if (arrival.isPlaying)
+            {
+                arrival.transform.position = enemy.Position;
+                arrival.volume = settings.master * settings.effects * (pursuing ? .56f : .86f);
+            }
+            if (!pursuing && chaseLevel == 0f) return;
+
+            // Mantener el mismo punto de la canción al entrar y salir del casillero.
+            chaseLevel = Mathf.MoveTowards(chaseLevel, pursuing ? 1f : 0f, dt * (pursuing ? 3.5f : .85f));
+            if (chaseLevel == 0f)
+            {
+                chase.Stop();
+                chase.volume = muffling = 0f;
+                lockerFilter.enabled = false;
+                return;
+            }
+            if (pursuing || hidden) muffling = Mathf.MoveTowards(muffling, hidden ? 1f : 0f, dt * 3f);
+            lockerFilter.enabled = muffling > 0f;
+            if (lockerFilter.enabled) lockerFilter.cutoffFrequency = 22000f * Mathf.Pow(850f / 22000f, muffling);
+            chase.volume = settings.master * settings.music * .58f * chaseLevel * Mathf.Lerp(1f, .26f, muffling);
+        }
+
+        void StopEsteban()
+        {
+            pursuing = false;
+            chaseLevel = muffling = 0f;
+            if (arrival) arrival.Stop();
+            if (chase) { chase.Stop(); chase.volume = 0f; }
+            if (lockerFilter) lockerFilter.enabled = false;
         }
 
         public AudioClip Clip(string name)
@@ -143,6 +237,7 @@ namespace Piso13.Realidad
             }
             else
             {
+                StopEsteban();
                 if (hum != null) hum.Pause();
                 if (rainAmbient != null) rainAmbient.Pause();
                 if (rains != null)

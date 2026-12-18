@@ -686,10 +686,8 @@ namespace Piso13.Realidad
             }
             if (Enemy != null)
             {
-                if (!Enemy.gameObject.activeSelf)
-                {
-                    Enemy.gameObject.SetActive(true);
-                }
+                bool appearing = !Enemy.gameObject.activeSelf;
+                if (appearing) Enemy.gameObject.SetActive(true);
                 Enemy.ApplySpawnPosition();
                 if (World != null)
                 {
@@ -697,6 +695,7 @@ namespace Piso13.Realidad
                 }
                 // Iniciar patrullaje de inmediato con una breve pausa natural de 1.5s en lugar de 10s de parálisis
                 Enemy.StartHunting(1.5f);
+                if (appearing && Access.Floor == 13) Audio.PlayEstebanArrival(Enemy.Position);
                 Debug.Log("[P13RealidadGame] Guardia spawneado tras la advertencia. Iniciando patrullaje.");
             }
         }
@@ -1185,12 +1184,14 @@ namespace Piso13.Realidad
             // Actualizar luces dinámicas y deslizamiento suave de la puerta corrediza de oficina
             if (World != null && View != null)
             {
-                World.UpdateLights(View.transform.position, 6, 1, 1f, dt);
+                float lighting = Gdd.Blackout || Access.Floor != 13 ? 1f : Audio.ArrivalLightLevel();
+                World.UpdateLights(View.transform.position, 6, lighting, 1f, dt);
             }
         }
 
         void LateUpdate()
         {
+            if (Audio) Audio.UpdateEsteban(this, Time.deltaTime);
             UpdateCameraView(Mathf.Min(0.05f, Time.deltaTime));
         }
 

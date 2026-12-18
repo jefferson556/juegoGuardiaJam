@@ -105,7 +105,8 @@ namespace Piso13.Editor
                 return;
             var importer = (AudioImporter)assetImporter;
             var settings = importer.defaultSampleSettings;
-            bool longClip = assetPath.Contains("Rain") || assetPath.Contains("Menu");
+            bool longClip = assetPath.Contains("Rain") || assetPath.Contains("Menu") ||
+                            assetPath.EndsWith("/ItsTimeToRun.ogg", StringComparison.Ordinal);
             settings.loadType = longClip ? AudioClipLoadType.Streaming : AudioClipLoadType.DecompressOnLoad;
             settings.compressionFormat = AudioCompressionFormat.Vorbis;
             settings.quality = .85f;
