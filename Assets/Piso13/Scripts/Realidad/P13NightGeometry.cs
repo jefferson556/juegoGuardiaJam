@@ -10,6 +10,7 @@ namespace Piso13.Realidad
         readonly Dictionary<string, Material> finishes = new Dictionary<string, Material>();
         readonly List<(Transform leaf, Vector3 closed, float side)> lift = new List<(Transform, Vector3, float)>();
         readonly Vector3 upper, lower;
+        public BoxCollider Printer, Archive, Chair;
         readonly Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         readonly Material lettering;
 

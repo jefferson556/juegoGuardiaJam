@@ -13,7 +13,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Piso13.Editor
 {
     [InitializeOnLoad]
-    public static class NightAccessChecks
+    public static partial class NightAccessChecks
     {
         const string KeyName = "Piso13.NightAccessChecks";
         const string Output = "BuildChecks/Noche3/";
@@ -303,7 +303,9 @@ namespace Piso13.Editor
                         Check(!g.World.CanStand(new Vector3(28.925f,.8f,19.9f)),"Reserva abierta tras reiniciar");
                         Check(!fallback,"El viaje funcionó por API pero falló la tecla E simulada");
                         File.AppendAllText(Output+"PlayMode.txt","PASS viaje con E simulada 13 → 12 → 13, fundido, CCTV, pasillo y reinicio\n");
-                        Finish("PASS "+checks+" comprobaciones en Play Mode",0);
+                        stage++; break;
+                    default:
+                        Finale(g);
                         break;
                 }
             }

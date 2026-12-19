@@ -125,6 +125,8 @@ namespace Piso13.Realidad
                 return;
             }
 
+            Game.Access?.Memories.Draw();
+
             if (Game.CCTV)
             {
                 CamerasView();

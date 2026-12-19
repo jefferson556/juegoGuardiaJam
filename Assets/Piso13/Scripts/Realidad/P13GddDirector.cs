@@ -104,7 +104,7 @@ namespace Piso13.Realidad
             {
                 Blackout = false; BlackoutCompleted = true; lighting.Restore(); Play("P13_Door_Latch");
                 ElectricalBox.NotifyPowerRestored(); CloseModal();
-                Game.ShowNotification("Circuito restablecido. La llamada ya puede pasar.", 5);
+                Game.ShowNotification("Circuito restablecido. Baja al piso 12 por CAM 03.", 5);
             }
             return result;
         }

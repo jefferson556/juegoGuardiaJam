@@ -38,11 +38,11 @@ namespace Piso13.Realidad
             root.SetParent(parent, true);
         }
 
-        void Place(string model, float x, float z, float yaw, float scale = 1)
+        Transform Place(string model, float x, float z, float yaw, float scale = 1)
         {
             var path = Models + (model == Litter ? model : "Modelos/" + model);
             var prefab = Resources.Load<GameObject>(path);
-            if (!prefab) { Debug.LogError("Falta el modelo " + path); return; }
+            if (!prefab) { Debug.LogError("Falta el modelo " + path); return null; }
             var group = new GameObject(prefab.name).transform;
             group.SetParent(root, false);
             var item = Object.Instantiate(prefab, group, false).transform;
@@ -54,6 +54,7 @@ namespace Piso13.Realidad
             group.position = new Vector3(x, 0, z);
             item.position -= new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             if (model != Litter) Solid(group, bounds.size);
+            return group;
         }
 
         void Solid(Transform group, Vector3 size)
@@ -116,7 +117,7 @@ namespace Piso13.Realidad
             Place(Crate, 29.13f, 23.4f, -4, .78f);
 
             // Recepción y mantenimiento.
-            Copier(geometry, 24.59f, -3.6f, -90);
+            geometry.Printer = Copier(geometry, 24.59f, -3.6f, -90).GetComponent<BoxCollider>();
             Place(Cabinet, 24.55f, -4.34f, 90, 1.42f);
             Place(Seat, 26.52f, -5.16f, 10);
             Place(Stack, 25.43f, -6.42f, 180, .71f);
@@ -132,7 +133,7 @@ namespace Piso13.Realidad
             Place(Litter, 26.66f, .75f, 120, 3.4f);
             Place(Bin, 27.65f, .88f, -12);
             Place(Boxes, 33.89f, .77f, 90);
-            Place(Cabinet, 35.46f, .68f, -90, 1.4f);
+            geometry.Archive = Place(Cabinet, 35.46f, .68f, -90, 1.4f)?.GetComponent<BoxCollider>();
             Place(Crate, 31.59f, 4.45f, 90, .7f);
 
             // Espera, administración, dirección y enfermería.
@@ -153,7 +154,7 @@ namespace Piso13.Realidad
             Place(Bin, 26.15f, 14.24f, -3);
             Place(Boxes, 26.7f, 17.16f, 94);
             Place(Stack, 34.81f, 14.56f, 180, .63f);
-            Place(Seat, 33.64f, 17.03f, 151);
+            geometry.Chair = Place(Seat, 33.64f, 17.03f, 151)?.GetComponent<BoxCollider>();
             Place(Litter, 32.65f, 17.15f, 49, 3.37f);
             Place(Stack, 25.28f, 20.84f, 0, .74f);
             Place(Crate, 24.92f, 18.42f, -7);
@@ -164,12 +165,13 @@ namespace Piso13.Realidad
             Place(Crate, 32.27f, 21.28f, -3);
         }
 
-        void Copier(P13NightGeometry geometry, float x, float z, float yaw, float depth = 1)
+        Transform Copier(P13NightGeometry geometry, float x, float z, float yaw, float depth = 1)
         {
             var unit = geometry.CreateCopier(root);
             unit.SetPositionAndRotation(new Vector3(x,0,z), Quaternion.Euler(0,yaw,0));
             unit.localScale = new Vector3(1,1,depth);
             Solid(unit, new Vector3(.7f,1.12f,.64f));
+            return unit;
         }
     }
 }

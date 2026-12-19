@@ -8,7 +8,7 @@ namespace Piso13.Realidad
     /// <summary>
     /// Seguimiento de progreso de anomalías del juego.
     /// Informa al HUD la cantidad de anomalías encontradas (Found / Total)
-    /// y notifica a P13RealidadGame cuando se han reportado todas para iniciar la secuencia final.
+    /// y habilita el panel de emergencia tras los cuatro reportes iniciales.
     /// </summary>
     public sealed class P13RealidadEnding : MonoBehaviour
     {
@@ -81,11 +81,6 @@ namespace Piso13.Realidad
                 {
                     Found = Total;
                 }
-            }
-
-            if (Game.FifthAnomalyReported && !Game.EndingSequenceTriggered)
-            {
-                Game.TriggerAllAnomaliesCompleted(true);
             }
         }
 

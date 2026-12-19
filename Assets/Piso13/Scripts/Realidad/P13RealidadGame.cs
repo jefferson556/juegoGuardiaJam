@@ -324,6 +324,7 @@ namespace Piso13.Realidad
                 Access = new P13NightAccess(this);
             }
             Access.Reset();
+            Turno0313.NightJournal.SetNight(3);
             CurrentInteractionPrompt = "";
             CursorLock(true);
 
@@ -1035,6 +1036,7 @@ namespace Piso13.Realidad
                 return;
             }
             Access.TickDoors(dt);
+            Access.Memories.Tick(dt);
             GameTime += dt;
 
             // Avance del reloj: 1 segundo real = 1 minuto de juego
@@ -1098,7 +1100,7 @@ namespace Piso13.Realidad
                 }
             }
 
-            // Secuencia final: Conteo de 5 segundos tras reportar todas las anomalías
+            // Secuencia final: Conteo de 5 segundos tras volver con los tres recuerdos
             if (EndingSequenceTriggered && !EndingPhoneRinging && !IsPhoneCallActive && Phase == GamePhase.Playing)
             {
                 endingPhoneTimer -= dt;
@@ -1114,7 +1116,7 @@ namespace Piso13.Realidad
             }
 
             // Barra de Realidad: descenso equilibrado (el triple de rápido si suena la alarma final de escape; se congela al contestar)
-            if (ModalDismissed && !IsPhoneCallActive && !IsRealityFrozen)
+            if (ModalDismissed && !IsPhoneCallActive && !IsRealityFrozen && !Access.Memories.Exploring)
             {
                 float interval = EndingPhoneRinging ? (2.5f / 3.0f) : 2.5f;
                 realityTimer += dt;
@@ -1422,6 +1424,7 @@ namespace Piso13.Realidad
             // Tecla E: interactuar con Locker, teléfono vintage, taza de café o puerta
             if (toggleInteract && !CCTV && !ShowModal)
             {
+                if (Access.Memories.TryInteract()) return;
                 // Si el jugador está dentro del casillero, [E] le permite salir
                 if (IsInLocker)
                 {
@@ -1710,6 +1713,8 @@ namespace Piso13.Realidad
                 return;
             }
 
+            string memoryPrompt = Access.Memories.Prompt();
+            if (memoryPrompt != null) { CurrentInteractionPrompt = memoryPrompt; return; }
             var cablePrompt = Gdd ? Gdd.InteractionPrompt() : null;
             if (cablePrompt != null) { CurrentInteractionPrompt = cablePrompt; return; }
 
@@ -2219,35 +2224,34 @@ namespace Piso13.Realidad
             }
         }
 
-        /// <summary>
-        /// Gancho para la 5.ª anomalía (siguiente iteración): activa la llamada final de Elena y el cierre.
-        /// </summary>
-        public void ReportFifthAnomaly()
+        // The chemical mannequin cuts the power. Only the return trip can start the last call.
+        public bool ReportFifthAnomaly()
         {
-            if (FifthAnomalyReported) return;
-            FifthAnomalyReported = true;
-            TriggerAllAnomaliesCompleted(true);
-        }
-
-        public void TriggerAllAnomaliesCompleted()
-        {
-            TriggerAllAnomaliesCompleted(false);
-        }
-
-        public void TriggerAllAnomaliesCompleted(bool skipBlackout)
-        {
-            if (EndingSequenceTriggered || (!skipBlackout && Gdd && Gdd.CircuitOpen)) return;
-            if (!skipBlackout && Gdd && !Gdd.BlackoutCompleted && Gdd.StartBlackout()) return;
-            EndingSequenceTriggered = true;
-            endingPhoneTimer = 5.0f;
-
-            // 1. Enemigo regresa al punto de spawn en paz y desactiva captura por contacto
-            if (Enemy != null)
+            if (FifthAnomalyReported || !FourAnomaliesCompleted || Phase != GamePhase.Playing) return false;
+            if (!Gdd || !Gdd.StartBlackout())
             {
-                Enemy.ReturnToSpawnPeaceful();
+                Debug.LogError("Noche 3: no se pudo iniciar el apagón del cajetín.");
+                return false;
             }
+            FifthAnomalyReported = true;
+            return true;
+        }
 
-            Debug.Log("[RealidadGame] Anomalía final reportada. El enemigo regresa al spawn y comienza el temporizador de 5s para la llamada.");
+        internal void StartFinalChase()
+        {
+            if (EndingSequenceTriggered || !Access.Memories.Complete || Access.Floor != 13 ||
+                Access.Travelling || Gdd.CircuitOpen || Phase != GamePhase.Playing) return;
+            EndingSequenceTriggered = true;
+            endingPhoneTimer = 5f;
+            Reality = Mathf.Max(Reality, 35f);
+            if (Enemy && !DisableEnemyForTesting)
+            {
+                // Reset the previous search so the lift landing is never camped.
+                bool alreadyActive = Enemy.gameObject.activeSelf;
+                SpawnEnemy();
+                Enemy.TriggerHuntOnReport(PlayerPosition);
+                if (alreadyActive) Audio.PlayEstebanArrival(Enemy.Position);
+            }
         }
 
         public void OnEndingCallAnswered()
@@ -2256,7 +2260,7 @@ namespace Piso13.Realidad
             IsPlayerMovementFrozen = true;
             IsRealityFrozen = true; // La barra de realidad deja de bajar, inmunidad total a Game Over
             EndingPhoneRinging = false;
-            if (Enemy != null) Enemy.Pause(true);
+            if (Enemy != null) { Enemy.DisableProximityCapture = true; Enemy.Pause(true); }
 
             // Ocultar mano y linterna mientras escucha en el teléfono vintage
             if (hand) hand.gameObject.SetActive(false);
@@ -2291,6 +2295,18 @@ namespace Piso13.Realidad
                 guard.localScale = bed.localScale;
                 _sceneBindings.Bed.SetActive(false);
                 _sceneBindings.SleepingGuard.SetActive(true);
+                // The light is only active with the sleeping guard in the last CCTV shot.
+                if (!guard.Find("CAM05 · Luz de lectura"))
+                {
+                    var fill = new GameObject("CAM05 · Luz de lectura").AddComponent<Light>();
+                    fill.transform.SetParent(guard, false);
+                    fill.transform.position = _sceneBindings.EndingTarget.position + new Vector3(.45f, 1.35f, .15f);
+                    fill.type = LightType.Point;
+                    fill.shadows = LightShadows.None;
+                    fill.color = new Color(.68f, .86f, 1f);
+                    fill.range = 3.2f;
+                    fill.intensity = 1.35f;
+                }
                 return;
             }
             var oldBed = GameObject.Find("Cama_Sola");
@@ -2455,7 +2471,7 @@ namespace Piso13.Realidad
 
         public void TriggerCapture()
         {
-            if (Phase != GamePhase.Playing) return;
+            if (Phase != GamePhase.Playing || (EndingSequenceTriggered && IsPhoneCallActive)) return;
 
             // Si el jugador está escondido en un casillero, forzar la ruptura y extracción antes de capturar
             if (IsInLocker)

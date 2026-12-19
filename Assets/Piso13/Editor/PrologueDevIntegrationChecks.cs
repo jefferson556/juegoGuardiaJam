@@ -76,7 +76,7 @@ namespace Piso13.Editor
                         var emergency = UnityEngine.Object.FindObjectsByType<P13PuzzleLightGroup>(FindObjectsSortMode.None).SelectMany(g => g.Lights).ToArray();
                         ordinaryLight = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None).First(l => l != game.PuzzleFlashlight && !emergency.Contains(l) && l.enabled);
                         ordinaryEnabled = ordinaryLight.enabled;
-                        game.TriggerAllAnomaliesCompleted();
+                        game.OnFourAnomaliesCompleted(); game.ReportFifthAnomaly();
                         Need(puzzle.Blackout && !game.EndingSequenceTriggered && !ordinaryLight.enabled, "Ending bypasses cable blackout");
                         var first = game.SceneBindings.EmergencyPuzzle.Colors.Single(c => c.Number == 1);
                         game.SceneBindings.EmergencyPuzzle.PressColor(first.ColorId);
@@ -114,11 +114,11 @@ namespace Piso13.Editor
                         Need(ordinaryLight.enabled == ordinaryEnabled, "Ordinary lighting not restored");
                         var group = game.SceneBindings.EmergencyPuzzle.Colors.Single(c => c.Number == 1).EmergencyLight;
                         Need(group.IsLit && group.Lights.All(l => l.enabled), "Restoring power overwrites light-puzzle progress");
-                        game.TriggerAllAnomaliesCompleted(); Need(game.EndingSequenceTriggered, "Existing ending blocked after restoring power");
+                        game.Menus.Ending.EvaluateProgress(); Need(!game.EndingSequenceTriggered, "La reparación omitió los recuerdos");
                         Need(!puzzle.StartBlackout(), "Blackout repeats");
                         Need(Time.timeScale == 1 && !AudioListener.pause && !game.Menus.Paused, "Modal state leaked");
                         Need(errors == "", errors);
-                        Finish("PASS", "Existing guard checks: " + P13GuardVisionTests.Checks + "; light/AI checks: " + P13EmergencyLightPuzzleTests.Checks + "; cable checks: " + checks + "\nThree real mouse drags; error/progress persistence; light-puzzle coexistence; ending unlock; scene restarts."); break;
+                        Finish("PASS", "Existing guard checks: " + P13GuardVisionTests.Checks + "; light/AI checks: " + P13EmergencyLightPuzzleTests.Checks + "; cable checks: " + checks + "\nThree real mouse drags; error/progress persistence; light-puzzle coexistence; memory gate; scene restarts."); break;
                 }
             }
             catch (Exception e) { Finish("FAIL", "stage " + stage + "\n" + e + "\n" + errors); }

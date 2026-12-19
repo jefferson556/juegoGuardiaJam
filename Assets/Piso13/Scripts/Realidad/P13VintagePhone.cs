@@ -99,7 +99,7 @@ namespace Piso13.Realidad
                 return;
             }
 
-            if (hasAnswered || isCallInProgress)
+            if (hasAnswered || isCallInProgress || (Game && Game.EndingSequenceTriggered))
             {
                 if (isRinging) StopRinging();
                 return;

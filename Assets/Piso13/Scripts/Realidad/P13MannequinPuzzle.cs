@@ -420,6 +420,7 @@ namespace Piso13.Realidad
 
             if (entry.IsAnomaly)
             {
+                if (!game.ReportFifthAnomaly()) return false;
                 entry.IsReported = true;
                 AnomalyReported = true;
                 if (entry.ReportCollider != null) entry.ReportCollider.enabled = false;
@@ -427,7 +428,6 @@ namespace Piso13.Realidad
                 if (game.Audio != null) game.Audio.Spatial("P13_UI_Hover", entry.Root != null ? entry.Root.position : game.PlayerPosition, 0.8f);
                 game.ShowNotification($"¡ANOMALÍA ENCONTRADA!: {entry.DisplayName} (+10% Realidad)", 3.5f);
                 Turno0313.NightJournal.RecordReality(entry.DisplayName, "Maniquí químico emitiendo humo verde anómalo");
-                game.ReportFifthAnomaly();
                 return true;
             }
 

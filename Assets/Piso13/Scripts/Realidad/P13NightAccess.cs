@@ -23,6 +23,7 @@ namespace Piso13.Realidad
         readonly P13NightGeometry geometry;
         public P13RealidadWorld World { get; }
         public int Floor => World.IsFloor12(game.PlayerPosition) ? 12 : 13;
+        public P13NightMemories Memories { get; }
         public bool Travelling { get; private set; }
         public int Destination { get; private set; }
         public float Fade { get; private set; }
@@ -33,6 +34,7 @@ namespace Piso13.Realidad
             this.game = game;
             World = game.World;
             geometry = new P13NightGeometry(World);
+            Memories = new P13NightMemories(game, geometry.Printer, geometry.Archive, geometry.Chair);
             foreach (var data in game.Data.doors)
             {
                 // CreateData entrega una copia privada. Las reservas se habilitan en este turno.
@@ -54,6 +56,7 @@ namespace Piso13.Realidad
         {
             Travelling = false;
             elapsed = Fade = 0;
+            Memories.Reset();
             geometry.EnableFloor(World);
             geometry.SetLift(0);
             foreach (var door in doors)
@@ -122,10 +125,20 @@ namespace Piso13.Realidad
             return false;
         }
 
+        string LiftBlock()
+        {
+            if (Floor != 13) return null;
+            if (game.Gdd.Blackout) return "Ascensor sin energía";
+            if (game.EndingSequenceTriggered) return "Vuelve al teléfono de la oficina";
+            if (game.FifthAnomalyReported && game.SceneBindings && game.SceneBindings.MannequinPuzzle &&
+                game.SceneBindings.MannequinPuzzle.IsHoldingItem) return "Devuelve el objeto antes de bajar";
+            return null;
+        }
+
         public string Prompt()
         {
             if (!Target(out var door)) return null;
-            if (door == null) return Floor == 13 ? "[E] Ascensor · Bajar al piso 12" : "[E] Ascensor · Subir al piso 13";
+            if (door == null) return LiftBlock() ?? (Floor == 13 ? "[E] Ascensor · Bajar al piso 12" : "[E] Ascensor · Subir al piso 13");
             return (door.Target == 0 ? "[E] Abrir · " : "[E] Cerrar · ") + door.Name;
         }
 
@@ -139,6 +152,8 @@ namespace Piso13.Realidad
                 if (Floor == 13 && game.Enemy) game.Enemy.AlertNoise(door.Center, .5f);
                 return true;
             }
+            string blocked = LiftBlock();
+            if (blocked != null) { game.ShowNotification(blocked, 2); return true; }
             Destination = Floor == 13 ? 12 : 13;
             elapsed = Fade = 0;
             Travelling = true;
@@ -176,6 +191,11 @@ namespace Piso13.Realidad
             Travelling = false;
             Fade = 0;
             geometry.SetLift(0);
+            if (Floor == 13 && Memories.Complete)
+            {
+                game.StartFinalChase();
+                return;
+            }
             game.ShowNotification(Floor == 12 ? "Piso 12 · Administración. El pasillo está a tu espalda." : "Piso 13 · Vigilancia");
         }
     }

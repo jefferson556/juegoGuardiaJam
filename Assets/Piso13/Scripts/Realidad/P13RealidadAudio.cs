@@ -130,7 +130,7 @@ namespace Piso13.Realidad
         {
             if (!gameplay || dt <= 0f || AudioListener.pause) return;
             var enemy = game.Enemy;
-            if (game.Captured || game.EndingSequenceTriggered || game.IsPhoneCallActive ||
+            if (game.Captured || game.IsPhoneCallActive ||
                 game.DisableEnemyForTesting || !enemy || !enemy.isActiveAndEnabled ||
                 game.Access == null || game.Access.Travelling || game.Access.Floor != 13 ||
                 !enemy.IsHunting || enemy.State == RealidadEnemyState.Dormant)

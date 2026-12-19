@@ -324,9 +324,9 @@ namespace Piso13.Editor
             Assert(enemy.FalseDoorOpened && enemy.CurrentPatrolNodeIndex == 7 && enemy.LastTransitionReason == "FalseDoorPatrol7",
                 "Al abrir PuertaFalsa el guardia debe redirigirse a Patrulla_7");
 
-            // Gancho de la 5.ª anomalía: activa directamente la secuencia final de fin de juego
+            // La quinta anomalía inicia el apagón antes de la búsqueda de recuerdos.
             game.ReportFifthAnomaly();
-            Assert(game.FifthAnomalyReported && game.EndingSequenceTriggered, "ReportFifthAnomaly debe activar directamente EndingSequenceTriggered");
+            Assert(game.FifthAnomalyReported && game.Gdd.Blackout && !game.EndingSequenceTriggered, "La quinta anomalía debe cortar la luz antes de la llamada");
 
             // 8. Puzzle de Maniquíes + ManoLinterna + Humo verde + Reporte 5.ª anomalía
             game.StartGameSession();
@@ -334,6 +334,7 @@ namespace Piso13.Editor
             game.ModalDismissed = true;
             game.IsRealityFrozen = false;
             game.Sleep = 90f;
+            game.OnFourAnomaliesCompleted();
             var mp = game.SceneBindings.MannequinPuzzle;
             Assert(mp != null && !mp.IsHoldingItem && !mp.SmokeActivated && !mp.AreMannequinsReportable, "Estado inicial de PuzzleManiquies incorrecto");
             Assert(mp.FlashlightMesh.activeSelf && game.Flashlight, "Linterna_low debe iniciar activa");
@@ -446,9 +447,9 @@ namespace Piso13.Editor
             aimNear(poliEntry.ReportCollider.bounds.center);
             Assert(mp.TryReport(game) && game.Sleep < sleepBeforeFalse && !game.EndingSequenceTriggered, "Reportar Policía debió ser falsa alarma");
 
-            // Reportar Químico -> 5.ª anomalía correcta -> dispara directamente el fin de juego
+            // Reportar Químico -> 5.ª anomalía correcta -> dispara el apagón
             aimNear(quimEntry.ReportCollider.bounds.center);
-            Assert(mp.TryReport(game) && mp.AnomalyReported && game.FifthAnomalyReported && game.EndingSequenceTriggered, "Reportar Químico no disparó el fin de juego directo");
+            Assert(mp.TryReport(game) && mp.AnomalyReported && game.FifthAnomalyReported && game.Gdd.Blackout && !game.EndingSequenceTriggered, "Reportar Químico no inició el apagón");
 
             // 9. Tres reinicios consecutivos sin fugas ni duplicados
             for (int r = 0; r < 3; r++)
