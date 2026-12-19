@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TMPro;
+using Turno0313;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -51,6 +52,22 @@ namespace Piso13.Realidad.UI
         public RadioMessageUI Radio => _radioMessageUI;
         public RoundIntroUI RoundIntro => _roundIntroUI;
         public ControlsLegendUI ControlsLegend => _controlsLegendUI;
+
+        int language = -1;
+        readonly Dictionary<TMP_Text, string> staticLabels = new Dictionary<TMP_Text, string>();
+        static TMP_FontAsset international;
+        void Awake()
+        {
+            // Only touch scene instances. Never edit the serialized TMP fallback assets.
+            if (!international) international = TMP_FontAsset.CreateFontAsset(DemoLanguage.Font);
+            foreach (var label in GetComponentsInChildren<TMP_Text>(true))
+            {
+                if (label.text == "CONTROLES" || label.text == "ESPACIO" || label.text == "Omitir llamada" ||
+                    label.text == "SEGURIDAD / TURNO NOCTURNO" || label.text == "REALIDAD")
+                    staticLabels[label] = label.text;
+                label.font = international;
+            }
+        }
 
         void OnEnable()
         {
@@ -105,6 +122,12 @@ namespace Piso13.Realidad.UI
                 _game.UI.UseModernUGUI = true;
             }
 
+            if (language != DemoSettings.Current.language)
+            {
+                language = DemoSettings.Current.language;
+                _lastFound = _lastMinute = -1;
+                foreach (var pair in staticLabels) if (pair.Key) pair.Key.text = DemoLanguage.T(pair.Value);
+            }
             bool circuitOpen = _game.Gdd != null && _game.Gdd.CircuitOpen;
             bool isPlaying = _game.Phase == P13RealidadGame.GamePhase.Playing;
             bool showRoundIntro = isPlaying && _game.ShowModal && !circuitOpen && !_game.CCTV;
@@ -162,7 +185,7 @@ namespace Piso13.Realidad.UI
 
             if (_interactionUI != null)
             {
-                _interactionUI.SetPrompt(_game.CurrentInteractionPrompt);
+                _interactionUI.SetPrompt(LocalizedPrompt(_game.CurrentInteractionPrompt));
             }
 
             if (_notificationUI != null)
@@ -179,6 +202,19 @@ namespace Piso13.Realidad.UI
 
             UpdateNarrativeRadio();
             UpdateSkipCallUI();
+        }
+
+        static string LocalizedPrompt(string prompt)
+        {
+            const string report = ": ¿Deseas reportar que encontraste una anomalía? [R]";
+            if (DemoSettings.Current.language != 0 && !string.IsNullOrEmpty(prompt) && prompt.EndsWith(report, System.StringComparison.Ordinal))
+                return "[R] " + DemoLanguage.T(prompt.Substring(0, prompt.Length - report.Length)) + " · " + DemoLanguage.T("Reportar anomalía");
+            if (!string.IsNullOrEmpty(prompt) && (prompt.StartsWith("[E] Abrir · ") || prompt.StartsWith("[E] Cerrar · ")))
+            {
+                int separator = prompt.IndexOf(" · ", System.StringComparison.Ordinal);
+                return DemoLanguage.T(prompt.Substring(0, separator)) + prompt.Substring(separator);
+            }
+            return DemoLanguage.T(prompt);
         }
 
         void UpdateSkipCallUI()
@@ -213,7 +249,7 @@ namespace Piso13.Realidad.UI
                 int hour = (_game.Minute / 60) % 24;
                 int minute = _game.Minute % 60;
                 if (_clockText != null) _clockText.text = string.Format("{0:00}:{1:00}", hour, minute);
-                if (_floorText != null) _floorText.text = $"PISO {_floorNumber}";
+                if (_floorText != null) _floorText.text = string.Format(DemoLanguage.T("PISO {0}"), _floorNumber);
             }
 
             if (found != _lastFound || total != _lastTotal)
@@ -222,7 +258,7 @@ namespace Piso13.Realidad.UI
                 _lastTotal = total;
                 if (_anomalyCounterText != null)
                 {
-                    _anomalyCounterText.text = $"Anomalías {found}/{total}";
+                    _anomalyCounterText.text = DemoLanguage.T("Anomalías") + $" {found}/{total}";
                 }
                 if (_anomalyPips != null)
                 {

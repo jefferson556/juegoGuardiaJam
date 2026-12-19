@@ -28,9 +28,9 @@ namespace Turno0313
             if (heading == null)
             {
                 var ink = new Color(.16f, .14f, .11f);
-                heading = new GUIStyle(GUI.skin.label) { fontSize = 28, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = ink } };
-                body = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Italic, wordWrap = true, normal = { textColor = ink } };
-                small = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, normal = { textColor = new Color(.34f, .30f, .23f) } };
+                heading = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 28, fontStyle = FontStyle.Bold, wordWrap = true, normal = { textColor = ink } };
+                body = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 24, fontStyle = FontStyle.Italic, wordWrap = true, normal = { textColor = ink } };
+                small = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 18, wordWrap = true, normal = { textColor = new Color(.34f, .30f, .23f) } };
             }
             var matrix = GUI.matrix; var color = GUI.color; var contentColor = GUI.contentColor;
             try
@@ -46,26 +46,26 @@ namespace Turno0313
                 for (int i = 0; i < 9; i++) Fill(new Rect(500, 65 + i * 70, 40, 6), new Color(.40f, .37f, .30f));
                 for (int y = 220; y < 640; y += 38) Fill(new Rect(566, y, 422, 1), new Color(.68f, .65f, .54f, .4f));
                 GUI.color = Color.white;
-                GUI.Label(new Rect(50, 52, 410, 60), "LIBRETA DE GUARDIA", heading);
-                GUI.Label(new Rect(50, 115, 410, 65), "EDIFICIO CENTRUM\nGabriel Salcedo", small);
-                GUI.Label(new Rect(50, 240, 405, 140), "Registro de las rondas\n\nSolo escribo lo que he encontrado y reportado.", body);
+                GUI.Label(new Rect(50, 52, 410, 60), DemoLanguage.T("LIBRETA DE GUARDIA"), heading);
+                GUI.Label(new Rect(50, 115, 410, 65), DemoLanguage.T("EDIFICIO CENTRUM\nGabriel Salcedo"), small);
+                GUI.Label(new Rect(50, 240, 405, 140), DemoLanguage.T("Registro de las rondas\n\nSolo escribo lo que he encontrado y reportado."), body);
                 if (code != null)
                 {
-                    GUI.Label(new Rect(50, 425, 410, 60), "Código de alarma vigente", small);
+                    GUI.Label(new Rect(50, 425, 410, 60), DemoLanguage.T("Código de alarma vigente"), small);
                     GUI.Label(new Rect(50, 475, 410, 50), code, heading);
-                    GUI.Label(new Rect(50, 540, 410, 70), "Las pistas del código se conservan entre noches.", small);
+                    GUI.Label(new Rect(50, 540, 410, 70), DemoLanguage.T("Las pistas del código se conservan entre noches."), small);
                 }
                 var notes = NightJournal.Entries;
                 if (notes.Count == 0)
-                    GUI.Label(new Rect(566, 130, 412, 220), "Todavía no hay anomalías anotadas.\n\nAl reportar una, quedará registrada aquí.", body);
+                    GUI.Label(new Rect(566, 130, 412, 220), DemoLanguage.T("Todavía no hay anomalías anotadas.\n\nAl reportar una, quedará registrada aquí."), body);
                 else
                 {
                     var note = notes[page];
-                    GUI.Label(new Rect(566, 52, 370, 60), "NOCHE " + note.Night + " · " + note.Chapter, heading);
-                    GUI.Label(new Rect(566, 115, 412, 55), note.Time + " · " + note.Source, small);
-                    GUI.Label(new Rect(566, 174, 412, 96), note.Title, heading);
-                    GUI.Label(new Rect(566, 294, 412, 290), note.Text, body);
-                    GUI.Label(new Rect(566, 610, 412, 40), "Reporte confirmado · " + (page + 1) + " / " + notes.Count, small);
+                    GUI.Label(new Rect(566, 52, 370, 60), DemoLanguage.T("NOCHE") + " " + note.Night + " · " + DemoLanguage.T(note.Chapter), heading);
+                    GUI.Label(new Rect(566, 115, 412, 55), DemoLanguage.T(note.Time) + " · " + DemoLanguage.T(note.Source), small);
+                    GUI.Label(new Rect(566, 174, 412, 96), DemoLanguage.T(note.Title), heading);
+                    GUI.Label(new Rect(566, 294, 412, 290), DemoLanguage.T(note.Text), body);
+                    GUI.Label(new Rect(566, 610, 412, 40), DemoLanguage.T("Reporte confirmado") + " · " + (page + 1) + " / " + notes.Count, small);
                 }
                 InputPrompts.Label(new Rect(50, 661, 940, 35), "{Notes} cerrar   ·   , / . o cruceta izquierda / derecha pasar anotaciones", small);
             }

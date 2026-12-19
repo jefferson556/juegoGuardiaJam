@@ -1,0 +1,266 @@
+Configuración inicial|Initial setup|Configuration initiale|Ersteinrichtung|Configuração inicial|初始设置|초기 설정|初期設定
+Idioma del juego|Game language|Langue du jeu|Spielsprache|Idioma do jogo|游戏语言|게임 언어|ゲーム言語
+Subtítulos|Subtitles|Sous-titres|Untertitel|Legendas|字幕|자막|字幕
+Idioma de los subtítulos|Subtitle language|Langue des sous-titres|Untertitelsprache|Idioma das legendas|字幕语言|자막 언어|字幕言語
+Subtítulos desactivados|Subtitles off|Sous-titres désactivés|Untertitel aus|Legendas desativadas|字幕已关闭|자막 꺼짐|字幕オフ
+Sí|Yes|Oui|Ja|Sim|是|예|はい
+No|No|Non|Nein|Não|否|아니요|いいえ
+Ajusta el brillo hasta distinguir apenas el segundo recuadro.|Adjust brightness until the second square is barely visible.|Réglez la luminosité pour que le deuxième carré soit à peine visible.|Stelle die Helligkeit so ein, dass das zweite Feld gerade noch sichtbar ist.|Ajuste o brilho até o segundo quadrado ficar quase invisível.|请调节亮度，直到勉强能看见第二格。|두 번째 칸이 희미하게 보이도록 밝기를 조절하세요.|左から2番目の枠がかすかに見えるように明るさを調整してください。
+Brillo|Brightness|Luminosité|Helligkeit|Brilho|亮度|밝기|明るさ
+Mezcla|Audio mix|Mixage|Abmischung|Mixagem|混音|오디오 믹스|音声ミックス
+Automático|Automatic|Automatique|Automatisch|Automático|自动|자동|自動
+Auriculares|Headphones|Casque|Kopfhörer|Fones de ouvido|耳机|헤드폰|ヘッドホン
+Altavoces|Speakers|Haut-parleurs|Lautsprecher|Alto-falantes|扬声器|스피커|スピーカー
+Portátil / TV|Laptop / TV|Portable / TV|Laptop / TV|Notebook / TV|笔记本电脑 / 电视|노트북 / TV|ノートPC / テレビ
+Envolvente|Surround|Surround|Raumklang|Surround|环绕声|서라운드|サラウンド
+Probar sonido|Test audio|Tester le son|Ton testen|Testar som|测试声音|소리 테스트|音声テスト
+Puedes cambiar estos ajustes en Opciones.|You can change these settings in Options.|Vous pouvez modifier ces réglages dans les options.|Diese Einstellungen kannst du unter Optionen ändern.|Você pode alterar esses ajustes nas opções.|可在选项中更改这些设置。|옵션에서 설정을 변경할 수 있습니다.|これらの設定はオプションで変更できます。
+Guardar y continuar|Save and continue|Enregistrer et continuer|Speichern und weiter|Salvar e continuar|保存并继续|저장 후 계속|保存して続ける
+Opciones|Options|Options|Optionen|Opções|选项|옵션|オプション
+Controles|Controls|Commandes|Steuerung|Controles|操作|조작|操作
+Video|Video|Vidéo|Grafik|Vídeo|画面|화면|画面
+Sonido|Audio|Audio|Ton|Som|声音|소리|サウンド
+Idioma|Language|Langue|Sprache|Idioma|语言|언어|言語
+Restablecer esta pestaña|Reset this tab|Réinitialiser cet onglet|Diesen Tab zurücksetzen|Redefinir esta aba|重置此页|이 탭 초기화|このタブを初期化
+↑ ↓ Seleccionar · ← → Ajustar · Enter / A / Cruz Confirmar|↑ ↓ Select · ← → Adjust · Enter / A / × Confirm|↑ ↓ Choisir · ← → Régler · Entrée / A / × Confirmer|↑ ↓ Wählen · ← → Anpassen · Enter / A / × Bestätigen|↑ ↓ Selecionar · ← → Ajustar · Enter / A / × Confirmar|↑ ↓ 选择 · ← → 调节 · Enter / A / × 确认|↑ ↓ 선택 · ← → 조절 · Enter / A / × 확인|↑ ↓ 選択 · ← → 調整 · Enter / A / × 決定
+Volver|Back|Retour|Zurück|Voltar|返回|뒤로|戻る
+Volumen general|Master volume|Volume général|Gesamtlautstärke|Volume geral|主音量|전체 음량|マスター音量
+Música|Music|Musique|Musik|Música|音乐|음악|音楽
+Efectos|Effects|Effets|Effekte|Efeitos|音效|효과음|効果音
+Ambiente|Ambience|Ambiance|Umgebung|Ambiente|环境音|환경음|環境音
+Voces / diálogos|Voices / dialogue|Voix / dialogues|Stimmen / Dialoge|Vozes / diálogos|语音 / 对话|음성 / 대화|音声 / 会話
+Probar efectos y ambiente|Test effects and ambience|Tester les effets et l’ambiance|Effekte und Umgebung testen|Testar efeitos e ambiente|测试音效和环境音|효과음 및 환경음 테스트|効果音と環境音をテスト
+Prioridad|Priority|Priorité|Priorität|Prioridade|优先项|우선순위|優先設定
+Rendimiento|Performance|Performances|Leistung|Desempenho|性能|성능|パフォーマンス
+Equilibrado|Balanced|Équilibré|Ausgewogen|Equilibrado|平衡|균형|バランス
+Calidad|Quality|Qualité|Qualität|Qualidade|画质|품질|画質
+Ventana|Window|Fenêtre|Fenster|Janela|窗口|창|ウィンドウ
+Alternar pantalla completa|Fullscreen|Plein écran|Vollbild|Tela cheia|全屏|전체 화면|フルスクリーン
+Los cambios de ventana se aplican en el juego compilado. Brillo y prioridad se aplican al instante.|Window settings apply in the standalone game. Brightness and priority change instantly.|Les réglages de fenêtre s’appliquent au jeu compilé. Luminosité et priorité changent immédiatement.|Fenstereinstellungen gelten im fertigen Spiel. Helligkeit und Priorität ändern sich sofort.|A janela muda no jogo compilado. Brilho e prioridade mudam na hora.|窗口设置在独立游戏中生效。亮度和优先项立即生效。|창 설정은 빌드된 게임에서 적용됩니다. 밝기와 우선순위는 즉시 적용됩니다.|ウィンドウ設定は製品版で有効です。明るさと優先設定はすぐに反映されます。
+Sin mando conectado|No controller connected|Aucune manette connectée|Kein Controller verbunden|Nenhum controle conectado|未连接手柄|컨트롤러 연결 안 됨|コントローラー未接続
+Editar bindings|Edit bindings|Modifier les touches|Tastenbelegung|Editar comandos|修改按键|키 설정|キー割り当て
+Mando|Controller|Manette|Controller|Controle|手柄|컨트롤러|コントローラー
+Teclado|Keyboard|Clavier|Tastatur|Teclado|键盘|키보드|キーボード
+Símbolos del mando|Controller icons|Icônes de manette|Controllersymbole|Ícones do controle|手柄图标|버튼 아이콘|ボタン表示
+Sensibilidad|Sensitivity|Sensibilité|Empfindlichkeit|Sensibilidade|灵敏度|감도|感度
+Avanzar|Forward|Avancer|Vorwärts|Frente|前进|앞으로|前進
+Retroceder|Backward|Reculer|Rückwärts|Trás|后退|뒤로|後退
+Izquierda|Left|Gauche|Links|Esquerda|左|왼쪽|左
+Derecha|Right|Droite|Rechts|Direita|右|오른쪽|右
+Correr|Run|Courir|Rennen|Correr|奔跑|달리기|走る
+Interactuar|Interact|Interagir|Interagieren|Interagir|互动|상호작용|調べる
+Reportar|Report|Signaler|Melden|Reportar|报告|신고|報告
+Linterna|Flashlight|Lampe torche|Taschenlampe|Lanterna|手电筒|손전등|懐中電灯
+Bitácora|Logbook|Journal|Logbuch|Diário|日志|일지|日誌
+Agacharse|Crouch|S’accroupir|Ducken|Agachar|蹲下|웅크리기|しゃがむ
+← Anterior|← Previous|← Précédent|← Zurück|← Anterior|← 上一页|← 이전|← 前へ
+Siguiente|Next|Suivant|Weiter|Próximo|下一页|다음|次へ
+Control guardado.|Binding saved.|Touche enregistrée.|Belegung gespeichert.|Comando salvo.|按键已保存。|저장했습니다.|保存しました。
+Pulsa una tecla|Press a key|Appuyez sur une touche|Taste drücken|Pressione uma tecla|请按键|키를 누르세요|キーを押してください
+Pulsa un botón del mando|Press a controller button|Appuyez sur un bouton|Controllertaste drücken|Pressione um botão|请按手柄按钮|컨트롤러 버튼을 누르세요|ボタンを押してください
+Cancelar|Cancel|Annuler|Abbrechen|Cancelar|取消|취소|キャンセル
+¿Iniciar de nuevo la demo?|Restart the demo?|Recommencer la démo ?|Demo neu starten?|Reiniciar a demo?|重新开始试玩版？|데모를 다시 시작할까요?|体験版を最初から始めますか？
+Se perderá el progreso de esta sesión.|Progress from this session will be lost.|La progression de cette session sera perdue.|Der Fortschritt dieser Sitzung geht verloren.|O progresso desta sessão será perdido.|本次进度将丢失。|이번 진행 상황이 사라집니다.|今回の進行状況は失われます。
+Iniciar demo|Start demo|Lancer la démo|Demo starten|Iniciar demo|开始试玩|데모 시작|体験版を開始
+Continuar demo|Continue demo|Continuer la démo|Demo fortsetzen|Continuar demo|继续试玩|데모 계속|体験版を続ける
+Salir|Quit|Quitter|Beenden|Sair|退出|종료|終了
+Continuar|Resume|Reprendre|Fortsetzen|Continuar|继续|계속|再開
+Menú principal|Main menu|Menu principal|Hauptmenü|Menu principal|主菜单|메인 메뉴|メインメニュー
+PAUSA|PAUSED|PAUSE|PAUSE|PAUSA|暂停|일시 정지|一時停止
+FIN DEL TURNO|END OF SHIFT|FIN DE SERVICE|SCHICHTENDE|FIM DO TURNO|值班结束|근무 종료|勤務終了
+El guardia te ha encontrado.|The guard found you.|Le gardien vous a trouvé.|Der Wachmann hat dich gefunden.|O guarda encontrou você.|保安发现了你。|경비원에게 들켰습니다.|警備員に見つかった。
+Reintentar|Retry|Réessayer|Erneut versuchen|Tentar novamente|重试|다시 시도|再挑戦
+PISO 13 · PRÓLOGO|PISO 13 · PROLOGUE|PISO 13 · PROLOGUE|PISO 13 · PROLOG|PISO 13 · PRÓLOGO|PISO 13 · 序章|PISO 13 · 프롤로그|PISO 13 · プロローグ
+Comenzar|Start|Commencer|Starten|Começar|开始|시작|開始
+Gabriel Salcedo comienza su primer turno.\nEscucha al contratista y registra cualquier anomalía.|Gabriel Salcedo begins his first shift.\nListen to the contractor and record any anomalies.|Gabriel Salcedo prend son premier service.\nÉcoutez le responsable et notez toute anomalie.|Gabriel Salcedos erste Schicht beginnt.\nHör dem Auftraggeber zu und notiere alle Anomalien.|Gabriel Salcedo começa seu primeiro turno.\nOuça o contratante e registre qualquer anomalia.|加布里埃尔·萨尔塞多开始第一次值班。\n听取委托人的指示，记录所有异常。|가브리엘 살세도의 첫 근무입니다.\n의뢰인의 말을 듣고 이상 현상을 기록하세요.|ガブリエル・サルセドの初勤務が始まる。\n依頼人の話を聞き、異常を記録しよう。
+WASD · moverse     Ratón · mirar     E · interactuar\nTab · libreta     F · linterna     Esc · pausa|WASD · move     Mouse · look     E · interact\nTab · notebook     F · flashlight     Esc · pause|WASD · se déplacer     Souris · regarder     E · interagir\nTab · carnet     F · lampe     Esc · pause|WASD · Bewegen     Maus · Umsehen     E · Interagieren\nTab · Notizbuch     F · Taschenlampe     Esc · Pause|WASD · mover     Mouse · olhar     E · interagir\nTab · caderno     F · lanterna     Esc · pausa|WASD · 移动     鼠标 · 观察     E · 互动\nTab · 笔记本     F · 手电筒     Esc · 暂停|WASD · 이동     마우스 · 시점     E · 상호작용\nTab · 수첩     F · 손전등     Esc · 일시 정지|WASD · 移動     マウス · 視点     E · 調べる\nTab · 手帳     F · 懐中電灯     Esc · 一時停止
+Llegada al turno|Arriving for work|Prise de service|Schichtbeginn|Chegada ao trabalho|抵达岗位|출근|出勤
+Recoge las llaves del escritorio|Take the keys from the desk|Prenez les clés sur le bureau|Nimm die Schlüssel vom Schreibtisch|Pegue as chaves na mesa|拿起桌上的钥匙|책상 위의 열쇠를 챙기세요|机の上の鍵を取る
+Atiende el teléfono|Answer the phone|Décrochez le téléphone|Geh ans Telefon|Atenda o telefone|接电话|전화를 받으세요|電話に出る
+Recoge la libreta del escritorio|Take the notebook from the desk|Prenez le carnet sur le bureau|Nimm das Notizbuch vom Schreibtisch|Pegue o caderno na mesa|拿起桌上的笔记本|책상 위의 수첩을 챙기세요|机の上の手帳を取る
+Revisa la sala de reuniones|Inspect the meeting room|Inspectez la salle de réunion|Prüfe den Besprechungsraum|Verifique a sala de reuniões|检查会议室|회의실을 확인하세요|会議室を調べる
+Abre tu libreta [Tab] y registra lo que viste|Open your notebook [Tab] and record what you saw|Ouvrez le carnet [Tab] et notez ce que vous avez vu|Öffne dein Notizbuch [Tab] und notiere, was du gesehen hast|Abra o caderno [Tab] e registre o que viu|打开笔记本 [Tab]，记录所见|수첩을 열고 [Tab] 본 것을 기록하세요|手帳を開いて [Tab] 見たことを記録する
+Vuelve a la puerta de entrada|Return to the front door|Retournez à la porte d’entrée|Geh zurück zur Eingangstür|Volte à porta de entrada|回到入口|입구로 돌아가세요|入口に戻る
+Prólogo completado|Prologue complete|Prologue terminé|Prolog abgeschlossen|Prólogo concluído|序章完成|프롤로그 완료|序章クリア
+Recoge la linterna del escritorio [E]|Take the flashlight from the desk [E]|Prenez la lampe sur le bureau [E]|Nimm die Taschenlampe vom Schreibtisch [E]|Pegue a lanterna na mesa [E]|拿起桌上的手电筒 [E]|책상 위의 손전등을 챙기세요 [E]|机の上の懐中電灯を取る [E]
+Usa las llaves para abrir la sala de reuniones [E]|Unlock the meeting room with the keys [E]|Ouvrez la salle de réunion avec les clés [E]|Schließ den Besprechungsraum auf [E]|Abra a sala de reuniões com as chaves [E]|用钥匙打开会议室 [E]|열쇠로 회의실 문을 여세요 [E]|鍵で会議室を開ける [E]
+Escucha al contratista|Listen to the contractor|Écoutez le responsable|Hör dem Auftraggeber zu|Ouça o contratante|听委托人讲话|의뢰인의 말을 들으세요|依頼人の話を聞く
+[E] Omitir llegada|[E] Skip arrival|[E] Passer l’arrivée|[E] Ankunft überspringen|[E] Pular chegada|[E] 跳过开场|[E] 도입부 건너뛰기|[E] 到着シーンを飛ばす
+[E] Recoger llaves|[E] Take keys|[E] Prendre les clés|[E] Schlüssel nehmen|[E] Pegar chaves|[E] 拿钥匙|[E] 열쇠 줍기|[E] 鍵を取る
+[E] Atender al contratista|[E] Answer the contractor|[E] Répondre au responsable|[E] Anruf annehmen|[E] Atender o contratante|[E] 接听委托人的电话|[E] 의뢰인 전화 받기|[E] 依頼人の電話に出る
+[E] Llevar la libreta|[E] Take notebook|[E] Prendre le carnet|[E] Notizbuch nehmen|[E] Pegar caderno|[E] 拿笔记本|[E] 수첩 줍기|[E] 手帳を取る
+[E] Abrir puerta y comenzar el turno|[E] Open door and start shift|[E] Ouvrir et prendre son service|[E] Tür öffnen und Schicht beginnen|[E] Abrir porta e começar turno|[E] 开门并开始值班|[E] 문 열고 근무 시작|[E] ドアを開けて勤務開始
+[E] Recoger linterna|[E] Take flashlight|[E] Prendre la lampe|[E] Taschenlampe nehmen|[E] Pegar lanterna|[E] 拿手电筒|[E] 손전등 줍기|[E] 懐中電灯を取る
+[E] Usar llaves y abrir puerta|[E] Unlock door|[E] Déverrouiller la porte|[E] Tür aufschließen|[E] Destrancar porta|[E] 用钥匙开门|[E] 열쇠로 문 열기|[E] 鍵でドアを開ける
+Anomalía registrada · [E / Tab] Guardar libreta|Anomaly recorded · [E / Tab] Close notebook|Anomalie notée · [E / Tab] Ranger le carnet|Anomalie notiert · [E / Tab] Notizbuch schließen|Anomalia registrada · [E / Tab] Guardar caderno|已记录异常 · [E / Tab] 收起笔记本|이상 현상 기록 완료 · [E / Tab] 수첩 닫기|異常を記録した · [E / Tab] 手帳をしまう
+Registrando anomalía... · [Tab] Guardar libreta|Recording anomaly… · [Tab] Close notebook|Enregistrement… · [Tab] Ranger le carnet|Anomalie wird notiert… · [Tab] Schließen|Registrando anomalia… · [Tab] Guardar caderno|正在记录异常… · [Tab] 收起笔记本|기록 중… · [Tab] 수첩 닫기|異常を記録中… · [Tab] 手帳をしまう
+[Tab] Guardar libreta y continuar la ronda|[Tab] Close notebook and resume patrol|[Tab] Ranger le carnet et reprendre la ronde|[Tab] Notizbuch schließen und Rundgang fortsetzen|[Tab] Guardar caderno e continuar a ronda|[Tab] 收起笔记本并继续巡逻|[Tab] 수첩 닫고 순찰 계속|[Tab] 手帳をしまい巡回を続ける
+Contratista|Contractor|Responsable|Auftraggeber|Contratante|委托人|의뢰인|依頼人
+Elena|Elena|Elena|Elena|Elena|埃莱娜|엘레나|エレナ
+Gabriel Salcedo · Primer turno\nEstá sonando el teléfono de recepción.|Gabriel Salcedo · First shift\nThe phone at reception is ringing.|Gabriel Salcedo · Premier service\nLe téléphone sonne à l’accueil.|Gabriel Salcedo · Erste Schicht\nDas Telefon am Empfang klingelt.|Gabriel Salcedo · Primeiro turno\nO telefone da recepção está tocando.|加布里埃尔·萨尔塞多 · 第一次值班\n前台的电话响了。|가브리엘 살세도 · 첫 근무\n안내 데스크 전화가 울린다.|ガブリエル・サルセド · 初勤務\n受付の電話が鳴っている。
+Gabriel: Esa silla... se movió sola.|Gabriel: That chair… it moved on its own.|Gabriel : Cette chaise… elle a bougé toute seule.|Gabriel: Der Stuhl… er hat sich von selbst bewegt.|Gabriel: Aquela cadeira… se mexeu sozinha.|加布里埃尔：那把椅子……自己动了。|가브리엘: 저 의자… 혼자 움직였어.|ガブリエル：あの椅子…勝手に動いた。
+Gabriel: Estas llaves abren la sala de reuniones.|Gabriel: These keys open the meeting room.|Gabriel : Ces clés ouvrent la salle de réunion.|Gabriel: Mit diesen Schlüsseln komme ich in den Besprechungsraum.|Gabriel: Estas chaves abrem a sala de reuniões.|加布里埃尔：这些钥匙能打开会议室。|가브리엘: 이게 회의실 열쇠구나.|ガブリエル：これが会議室の鍵か。
+Gabriel: Se fue la luz... Tengo la linterna. [F] Encender / apagar|Gabriel: The power's out… I've got the flashlight. [F] On / off|Gabriel : Plus de courant… J’ai ma lampe. [F] Allumer / éteindre|Gabriel: Stromausfall… Ich hab die Taschenlampe. [F] An / aus|Gabriel: Acabou a luz… Estou com a lanterna. [F] Ligar / desligar|加布里埃尔：停电了……我有手电筒。[F] 开关|가브리엘: 정전이야… 손전등이 있어. [F] 켜기 / 끄기|ガブリエル：停電か…懐中電灯がある。[F] 点灯 / 消灯
+Solo fue un sueño.|It was just a dream.|Ce n’était qu’un rêve.|Es war nur ein Traum.|Foi só um sonho.|只是个梦。|꿈이었을 뿐이야.|ただの夢だった。
+Desperté otra vez.|I woke up again.|Je me suis réveillé à nouveau.|Ich bin wieder aufgewacht.|Acordei de novo.|我又醒了。|또 깨어났어.|また目が覚めた。
+Otra vez las 03:13.|It's 03:13 again.|Encore 03:13.|Schon wieder 03:13 Uhr.|03:13 de novo.|又是03:13。|또 03:13이야.|また03:13だ。
+Me quedé dormido... Tengo que despertar.|I fell asleep… I have to wake up.|Je me suis endormi… Je dois me réveiller.|Ich bin eingeschlafen… Ich muss aufwachen.|Adormeci… Preciso acordar.|我睡着了……得醒过来。|잠들었어… 깨어나야 해.|眠ってしまった…起きなきゃ。
+Algo me siguió fuera del sueño. Revisa las cámaras.|Something followed me out of the dream. Check the cameras.|Quelque chose m’a suivi hors du rêve. Vérifie les caméras.|Etwas ist mir aus dem Traum gefolgt. Prüf die Kameras.|Algo me seguiu para fora do sonho. Verifique as câmeras.|有什么跟着我离开了梦境。检查监控。|뭔가 꿈에서 날 따라 나왔어. 카메라를 확인해.|何かが夢からついてきた。カメラを確認しろ。
+Otra vez dormido. El código ya no es el mismo.|Asleep again. The code has changed.|Encore endormi. Le code a changé.|Wieder eingeschlafen. Der Code ist anders.|Dormi de novo. O código mudou.|又睡着了。密码变了。|또 잠들었어. 암호가 바뀌었어.|また眠ってしまった。暗証番号が変わった。
+Despierta.|Wake up.|Réveille-toi.|Wach auf.|Acorde.|醒醒。|일어나.|目を覚ませ。
+CENTRAL|CONTROL|CENTRALE|ZENTRALE|CENTRAL|指挥中心|관제실|管制室
+Algo no parece normal, busca lo que no encaja. Revisa las cámaras de vez en cuando si no encuentras nada raro.|Something's wrong. Look for anything out of place. Check the cameras occasionally if you see nothing unusual.|Quelque chose cloche. Cherchez ce qui ne va pas. Si tout semble normal, regardez les caméras de temps en temps.|Etwas stimmt nicht. Such nach Auffälligkeiten. Wenn du nichts findest, prüfe ab und zu die Kameras.|Algo está errado. Procure o que está fora do lugar. Se não achar nada, verifique as câmeras de vez em quando.|情况不对。寻找异常之处。如果没有发现异常，记得时常查看监控。|뭔가 이상합니다. 어울리지 않는 것을 찾으세요. 별일이 없어도 가끔 카메라를 확인하세요.|何かがおかしい。違和感のあるものを探せ。異常が見当たらなければ時々カメラを確認しろ。
+Busca lo que no encaja, él se ha empezado a mover. Si no te das prisa te encontrará.|Look for anything out of place. He's on the move. Hurry or he'll find you.|Cherchez ce qui cloche. Il a commencé à bouger. Dépêchez-vous ou il vous trouvera.|Such nach Auffälligkeiten. Er bewegt sich jetzt. Beeil dich, sonst findet er dich.|Procure o que está fora do lugar. Ele começou a se mover. Depressa ou ele vai encontrar você.|寻找异常之处。他开始行动了。再不快点，他就会找到你。|이상한 것을 찾으세요. 그가 움직이기 시작했습니다. 서두르지 않으면 들킵니다.|異常を探せ。やつが動き出した。急がないと見つかるぞ。
+NEXORAGAMES PRESENTA|NEXORAGAMES PRESENTS|NEXORAGAMES PRÉSENTE|NEXORAGAMES PRÄSENTIERT|NEXORAGAMES APRESENTA|NEXORAGAMES 出品|NEXORAGAMES 제공|NEXORAGAMES 制作
+FIN DE LA DEMO|END OF DEMO|FIN DE LA DÉMO|ENDE DER DEMO|FIM DA DEMO|试玩结束|데모 종료|体験版終了
+«Nunca estuviste despierto o si ?»|“You were never awake, were you?”|« Tu n’as jamais été éveillé, si ? »|„Du warst nie wach, oder?“|“Você nunca esteve acordado, não é?”|“你从来就没醒过，对吧？”|“넌 한 번도 깨어 있지 않았지?”|「一度も目覚めていなかったんだろう？」
+Volver al menú principal|Return to main menu|Retour au menu principal|Zurück zum Hauptmenü|Voltar ao menu principal|返回主菜单|메인 메뉴로 돌아가기|メインメニューに戻る
+PISO {0}|FLOOR {0}|ÉTAGE {0}|{0}. STOCK|{0}º ANDAR|{0}楼|{0}층|{0}階
+Anomalías|Anomalies|Anomalies|Anomalien|Anomalias|异常|이상 현상|異常
+Ronda del piso {0}|Floor {0} patrol|Ronde au {0}e étage|Rundgang im {0}. Stock|Ronda do {0}º andar|巡逻{0}楼|{0}층 순찰|{0}階の巡回
+Encuentra y reporta {0} anomalías.|Find and report {0} anomalies.|Trouvez et signalez {0} anomalies.|Finde und melde {0} Anomalien.|Encontre e reporte {0} anomalias.|找到并报告{0}处异常。|이상 현상 {0}개를 찾아 신고하세요.|異常を{0}件見つけて報告する。
+Revisa las habitaciones y las cámaras.|Check the rooms and cameras.|Vérifiez les pièces et les caméras.|Prüfe Räume und Kameras.|Verifique os cômodos e as câmeras.|检查房间和监控。|방과 카메라를 확인하세요.|部屋とカメラを確認する。
+No todo lo extraño es una anomalía.|Not everything strange is an anomaly.|Tout ce qui est étrange n’est pas une anomalie.|Nicht alles Seltsame ist eine Anomalie.|Nem tudo que é estranho é uma anomalia.|奇怪的事物未必都是异常。|이상해 보여도 이상 현상이 아닐 수 있습니다.|奇妙なものがすべて異常とは限らない。
+Iniciar ronda|Start patrol|Commencer la ronde|Rundgang starten|Iniciar ronda|开始巡逻|순찰 시작|巡回開始
+SEGURIDAD / TURNO NOCTURNO|SECURITY / NIGHT SHIFT|SÉCURITÉ / NUIT|SICHERHEIT / NACHTDIENST|SEGURANÇA / TURNO NOTURNO|安保 / 夜班|보안 / 야간 근무|警備 / 夜勤
+AVISO DE SEGURIDAD|SECURITY NOTICE|AVIS DE SÉCURITÉ|SICHERHEITSHINWEIS|AVISO DE SEGURANÇA|安全提示|보안 공지|警備連絡
+REALIDAD|REALITY|RÉALITÉ|REALITÄT|REALIDADE|现实|현실|現実
+SUEÑO|SLEEP|SOMMEIL|SCHLAF|SONO|睡意|졸음|眠気
+CONTROLES|CONTROLS|COMMANDES|STEUERUNG|CONTROLES|操作|조작|操作
+ESPACIO|SPACE|ESPACE|LEER|ESPAÇO|空格|스페이스|スペース
+Omitir llamada|Skip call|Passer l’appel|Anruf überspringen|Pular chamada|跳过通话|통화 건너뛰기|通話をスキップ
+Ver botones|Show controls|Voir les touches|Tasten anzeigen|Ver botões|显示按键|버튼 보기|ボタン表示
+Ocultar botones|Hide controls|Masquer les touches|Tasten ausblenden|Ocultar botões|隐藏按键|버튼 숨기기|ボタン非表示
+Interactuar / Puerta / Casillero|Interact / Door / Locker|Interagir / Porte / Casier|Interaktion / Tür / Spind|Interagir / Porta / Armário|互动 / 门 / 储物柜|상호작용 / 문 / 사물함|調べる / ドア / ロッカー
+Reportar anomalía|Report anomaly|Signaler une anomalie|Anomalie melden|Reportar anomalia|报告异常|이상 현상 신고|異常を報告
+Cámaras CCTV|CCTV cameras|Vidéosurveillance|Überwachungskameras|Câmeras de segurança|监控摄像头|감시 카메라|監視カメラ
+Libreta|Notebook|Carnet|Notizbuch|Caderno|笔记本|수첩|手帳
+Pausa|Pause|Pause|Pause|Pausa|暂停|일시 정지|一時停止
+Teléfono: Presiona [E] para contestar|[E] Answer phone|[E] Décrocher|[E] Anruf annehmen|[E] Atender telefone|[E] 接听电话|[E] 전화 받기|[E] 電話に出る
+[E] Salir del casillero|[E] Leave locker|[E] Sortir du casier|[E] Spind verlassen|[E] Sair do armário|[E] 离开储物柜|[E] 사물함에서 나오기|[E] ロッカーから出る
+[E] Esconderse en el casillero|[E] Hide in locker|[E] Se cacher dans le casier|[E] Im Spind verstecken|[E] Esconder-se no armário|[E] 躲进储物柜|[E] 사물함에 숨기|[E] ロッカーに隠れる
+[E] Abrir puerta de oficina|[E] Open office door|[E] Ouvrir le bureau|[E] Bürotür öffnen|[E] Abrir escritório|[E] 打开办公室门|[E] 사무실 문 열기|[E] 事務室のドアを開ける
+[E] Cerrar puerta de oficina|[E] Close office door|[E] Fermer le bureau|[E] Bürotür schließen|[E] Fechar escritório|[E] 关闭办公室门|[E] 사무실 문 닫기|[E] 事務室のドアを閉める
+ANOMALÍA CONFIRMADA|ANOMALY CONFIRMED|ANOMALIE CONFIRMÉE|ANOMALIE BESTÄTIGT|ANOMALIA CONFIRMADA|异常已确认|이상 현상 확인|異常を確認
+NUEVO ACCESO DISPONIBLE|NEW ACCESS AVAILABLE|NOUVEL ACCÈS|NEUER ZUGANG|NOVO ACESSO|已开放新区域|새 구역 개방|新たな区域を開放
+REPORTE INCORRECTO|INCORRECT REPORT|SIGNALEMENT INCORRECT|FEHLMELDUNG|RELATO INCORRETO|报告错误|잘못된 신고|誤報
+ERROR DE OPERACIÓN|OPERATION FAILED|ÉCHEC DE L’OPÉRATION|VORGANG FEHLGESCHLAGEN|FALHA NA OPERAÇÃO|操作失败|작업 실패|操作失敗
+ADVERTENCIA|WARNING|ATTENTION|WARNUNG|AVISO|警告|경고|警告
+PANEL DE ALARMA|ALARM PANEL|ALARME|ALARMANLAGE|PAINEL DE ALARME|报警面板|경보 패널|警報パネル
+Código correcto.|Correct code.|Code correct.|Code korrekt.|Código correto.|密码正确。|암호가 맞습니다.|暗証番号が合っている。
+No. El reloj no es de fiar.|No. Don't trust the clock.|Non. Ne vous fiez pas à l’horloge.|Nein. Trau der Uhr nicht.|Não. Não confie no relógio.|不，别相信时钟。|아니야. 시계를 믿지 마.|違う。時計を信じるな。
+Código incorrecto.|Wrong code.|Code incorrect.|Falscher Code.|Código incorreto.|密码错误。|암호가 틀렸습니다.|暗証番号が違う。
+Introduce el código de 4 dígitos.|Enter the 4-digit code.|Saisissez le code à 4 chiffres.|Gib den vierstelligen Code ein.|Digite o código de 4 dígitos.|请输入四位密码。|네 자리 암호를 입력하세요.|4桁の暗証番号を入力する。
+Borrar|Delete|Effacer|Löschen|Apagar|删除|삭제|消去
+Probar puerta|Try door|Essayer la porte|Tür prüfen|Testar porta|尝试开门|문 확인|ドアを調べる
+Abrir puerta|Open door|Ouvrir la porte|Tür öffnen|Abrir porta|开门|문 열기|ドアを開ける
+Cerrar puerta|Close door|Fermer la porte|Tür schließen|Fechar porta|关门|문 닫기|ドアを閉める
+Usar panel de alarma|Use alarm panel|Utiliser l’alarme|Alarmanlage bedienen|Usar painel de alarme|操作报警面板|경보 패널 사용|警報パネルを使う
+Ver cámaras|View cameras|Voir les caméras|Kameras prüfen|Ver câmeras|查看监控|카메라 보기|カメラを見る
+Está cerrada.|It's locked.|C’est verrouillé.|Abgeschlossen.|Está trancada.|锁住了。|잠겨 있다.|鍵がかかっている。
+Anomalía reportada.|Anomaly reported.|Anomalie signalée.|Anomalie gemeldet.|Anomalia reportada.|已报告异常。|신고했습니다.|異常を報告した。
+No había nada raro ahí.|Nothing unusual there.|Rien d’étrange ici.|Hier war nichts ungewöhnlich.|Não havia nada estranho ali.|这里没有异常。|이상 없음.|異常はなかった。
+Apunta a algo para reportarlo.|Aim at something to report it.|Visez un objet pour le signaler.|Zum Melden auf ein Objekt zielen.|Mire em algo para reportar.|瞄准目标并报告。|대상을 조준하고 신고하세요.|対象に照準を合わせて報告する。
+¡Te ha atrapado el guardia!|The guard caught you!|Le gardien vous a attrapé !|Der Wachmann hat dich erwischt!|O guarda pegou você!|你被保安抓住了！|경비원에게 잡혔습니다!|警備員に捕まった！
+Te has escondido.|You're hidden.|Vous êtes caché.|Du bist versteckt.|Você se escondeu.|你已藏好。|숨었습니다.|隠れた。
+Solo hay estática.|Just static.|Rien que des parasites.|Nur Rauschen.|Só estática.|只有杂音。|잡음뿐이다.|ノイズしかない。
+Todo en orden. No hace falta tocar la alarma.|Everything's fine. No need for the alarm.|Tout va bien. Inutile de toucher à l’alarme.|Alles in Ordnung. Kein Alarm nötig.|Tudo certo. Não precisa mexer no alarme.|一切正常，无需报警。|이상 없음. 경보는 필요 없다.|異常なし。警報は必要ない。
+La alarma ya está sonando.|The alarm is already ringing.|L’alarme sonne déjà.|Der Alarm läuft bereits.|O alarme já está tocando.|警报已经响了。|이미 경보가 울리고 있다.|警報はもう鳴っている。
+Se acabó el tiempo.|Time's up.|Temps écoulé.|Zeit abgelaufen.|Tempo esgotado.|时间到。|시간 초과.|時間切れ。
+{Shoulders} cambiar cámara  ·  {Look} orientar  ·  {Cameras} o {Back} salir de CCTV|{Shoulders} switch  ·  {Look} aim  ·  {Cameras} or {Back} exit CCTV|{Shoulders} changer  ·  {Look} orienter  ·  {Cameras} ou {Back} quitter|{Shoulders} wechseln  ·  {Look} drehen  ·  {Cameras} oder {Back} zurück|{Shoulders} trocar  ·  {Look} mirar  ·  {Cameras} ou {Back} sair|{Shoulders} 切换  ·  {Look} 转动  ·  {Cameras} 或 {Back} 退出|{Shoulders} 전환  ·  {Look} 방향  ·  {Cameras} 또는 {Back} 종료|{Shoulders} 切替  ·  {Look} 向き  ·  {Cameras} または {Back} 終了
+{Move} moverse · {Interact} interactuar · {Report} reportar · {Flashlight} linterna · {Notes} bitácora · {Pause} pausa|{Move} move · {Interact} interact · {Report} report · {Flashlight} flashlight · {Notes} log · {Pause} pause|{Move} bouger · {Interact} agir · {Report} signaler · {Flashlight} lampe · {Notes} journal · {Pause} pause|{Move} gehen · {Interact} Aktion · {Report} melden · {Flashlight} Lampe · {Notes} Logbuch · {Pause} Pause|{Move} mover · {Interact} interagir · {Report} reportar · {Flashlight} lanterna · {Notes} diário · {Pause} pausa|{Move} 移动 · {Interact} 互动 · {Report} 报告 · {Flashlight} 手电筒 · {Notes} 日志 · {Pause} 暂停|{Move} 이동 · {Interact} 상호작용 · {Report} 신고 · {Flashlight} 손전등 · {Notes} 일지 · {Pause} 정지|{Move} 移動 · {Interact} 調べる · {Report} 報告 · {Flashlight} 懐中電灯 · {Notes} 日誌 · {Pause} 停止
+Clic para seguir jugando|Click to resume|Cliquez pour reprendre|Zum Fortsetzen klicken|Clique para continuar|点击继续|클릭해서 계속|クリックで再開
+Pulsa {Confirm} para seguir jugando|Press {Confirm} to resume|Appuyez sur {Confirm} pour reprendre|Mit {Confirm} fortsetzen|Pressione {Confirm} para continuar|按 {Confirm} 继续|{Confirm} 계속|{Confirm} で再開
+[0-9] escribir  ·  {Erase} borra  ·  {Back} sale|[0-9] type  ·  {Erase} erase  ·  {Back} exit|[0-9] saisir  ·  {Erase} effacer  ·  {Back} sortir|[0-9] Eingabe  ·  {Erase} löschen  ·  {Back} zurück|[0-9] digitar  ·  {Erase} apagar  ·  {Back} sair|[0-9] 输入  ·  {Erase} 删除  ·  {Back} 退出|[0-9] 입력  ·  {Erase} 삭제  ·  {Back} 종료|[0-9] 入力  ·  {Erase} 消去  ·  {Back} 戻る
+{DPad} y {Confirm} pulsan  ·  {Erase} borra  ·  {Back} sale|{DPad} + {Confirm} enter  ·  {Erase} erase  ·  {Back} exit|{DPad} + {Confirm} saisir  ·  {Erase} effacer  ·  {Back} sortir|{DPad} + {Confirm} Eingabe  ·  {Erase} löschen  ·  {Back} zurück|{DPad} + {Confirm} digitar  ·  {Erase} apagar  ·  {Back} sair|{DPad} + {Confirm} 输入  ·  {Erase} 删除  ·  {Back} 退出|{DPad} + {Confirm} 입력  ·  {Erase} 삭제  ·  {Back} 종료|{DPad} + {Confirm} 入力  ·  {Erase} 消去  ·  {Back} 戻る
+{DPad} elegir  ·  {Confirm} ver una cámara  ·  {Back} salir|{DPad} select  ·  {Confirm} view camera  ·  {Back} exit|{DPad} choisir  ·  {Confirm} voir  ·  {Back} sortir|{DPad} wählen  ·  {Confirm} ansehen  ·  {Back} zurück|{DPad} escolher  ·  {Confirm} ver câmera  ·  {Back} sair|{DPad} 选择  ·  {Confirm} 查看  ·  {Back} 退出|{DPad} 선택  ·  {Confirm} 보기  ·  {Back} 종료|{DPad} 選択  ·  {Confirm} 表示  ·  {Back} 戻る
+Clic o {Report}: reportar lo que apuntas  ·  {Shoulders} cambiar de cámara  ·  {Back} volver|Click or {Report} to report  ·  {Shoulders} switch camera  ·  {Back} back|Clic ou {Report} signaler  ·  {Shoulders} changer  ·  {Back} retour|Klick oder {Report} melden  ·  {Shoulders} wechseln  ·  {Back} zurück|Clique ou {Report} reportar  ·  {Shoulders} trocar  ·  {Back} voltar|点击或 {Report} 报告  ·  {Shoulders} 切换  ·  {Back} 返回|클릭 또는 {Report} 신고  ·  {Shoulders} 전환  ·  {Back} 뒤로|クリックか {Report} 報告  ·  {Shoulders} 切替  ·  {Back} 戻る
+{Move} apuntar  ·  {Confirm} reportar  ·  {Shoulders} cambiar de cámara  ·  {Back} volver|{Move} aim  ·  {Confirm} report  ·  {Shoulders} switch camera  ·  {Back} back|{Move} viser  ·  {Confirm} signaler  ·  {Shoulders} changer  ·  {Back} retour|{Move} zielen  ·  {Confirm} melden  ·  {Shoulders} wechseln  ·  {Back} zurück|{Move} mirar  ·  {Confirm} reportar  ·  {Shoulders} trocar câmera  ·  {Back} voltar|{Move} 瞄准  ·  {Confirm} 报告  ·  {Shoulders} 切换  ·  {Back} 返回|{Move} 조준  ·  {Confirm} 신고  ·  {Shoulders} 전환  ·  {Back} 뒤로|{Move} 狙う  ·  {Confirm} 報告  ·  {Shoulders} 切替  ·  {Back} 戻る
+[E] Reparar circuito de emergencia|[E] Repair emergency circuit|[E] Réparer le circuit de secours|[E] Notstromkreis reparieren|[E] Reparar circuito de emergência|[E] 修复应急电路|[E] 비상 회로 수리|[E] 非常用回路を修理
+Circuito de emergencia · conectado|Emergency circuit · online|Circuit de secours · connecté|Notstromkreis · aktiv|Circuito de emergência · ligado|应急电路 · 已连接|비상 회로 · 연결됨|非常用回路 · 接続済み
+¡Escapa! La realidad ha empezado a deformarse... Contesta el teléfono|Run! Reality is warping… Answer the phone|Fuyez ! La réalité se déforme… Décrochez|Lauf! Die Realität verzerrt sich… Geh ans Telefon|Fuja! A realidade está se deformando… Atenda o telefone|快逃！现实开始扭曲了……接电话|도망쳐! 현실이 뒤틀린다… 전화를 받아|逃げろ！現実が歪み始めた…電話に出ろ
+LIBRETA DE GUARDIA|GUARD'S NOTEBOOK|CARNET DE GARDE|WACHBUCH|CADERNO DO GUARDA|保安笔记本|경비 수첩|警備手帳
+EDIFICIO CENTRUM\nGabriel Salcedo|CENTRUM BUILDING\nGabriel Salcedo|IMMEUBLE CENTRUM\nGabriel Salcedo|CENTRUM-GEBÄUDE\nGabriel Salcedo|EDIFÍCIO CENTRUM\nGabriel Salcedo|森特勒姆大楼\n加布里埃尔·萨尔塞多|센트룸 빌딩\n가브리엘 살세도|セントラムビル\nガブリエル・サルセド
+Registro de las rondas\n\nSolo escribo lo que he encontrado y reportado.|Patrol log\n\nI only write down what I've found and reported.|Journal des rondes\n\nJe note seulement ce que j’ai vu et signalé.|Wachprotokoll\n\nIch notiere nur, was ich gefunden und gemeldet habe.|Registro das rondas\n\nSó anoto o que encontrei e reportei.|巡逻日志\n\n只记录我发现并报告的情况。|순찰 일지\n\n직접 발견해 신고한 것만 기록한다.|巡回記録\n\n自分で見つけて報告したものだけを記す。
+Código de alarma vigente|Current alarm code|Code d’alarme actuel|Aktueller Alarmcode|Código de alarme atual|当前报警密码|현재 경보 암호|現在の警報コード
+Las pistas del código se conservan entre noches.|Code clues carry over to the next night.|Les indices du code sont conservés d’une nuit à l’autre.|Codehinweise bleiben über Nacht erhalten.|As pistas do código passam para a próxima noite.|密码线索会保留到下一晚。|암호 단서는 다음 밤에도 유지된다.|暗証番号の手がかりは次の夜に持ち越せる。
+Todavía no hay anomalías anotadas.\n\nAl reportar una, quedará registrada aquí.|No anomalies recorded yet.\n\nReports will appear here.|Aucune anomalie notée.\n\nLes signalements apparaîtront ici.|Noch keine Anomalien.\n\nMeldungen erscheinen hier.|Nenhuma anomalia registrada.\n\nOs relatos aparecerão aqui.|尚未记录异常。\n\n报告后会显示在此处。|아직 기록이 없다.\n\n신고하면 여기에 기록된다.|異常の記録はまだない。\n\n報告するとここに記録される。
+NOCHE|NIGHT|NUIT|NACHT|NOITE|夜晚|밤|夜
+Reporte confirmado|Report confirmed|Signalement confirmé|Meldung bestätigt|Relato confirmado|报告已确认|신고 확인|報告済み
+{Notes} cerrar   ·   , / . o cruceta izquierda / derecha pasar anotaciones|{Notes} close · , / . or D-pad left / right to turn pages|{Notes} fermer · , / . ou croix gauche / droite pour tourner la page|{Notes} schließen · , / . oder Steuerkreuz links / rechts zum Blättern|{Notes} fechar · , / . ou direcional esquerda / direita para mudar de página|{Notes} 关闭 · , / . 或方向键左右翻页|{Notes} 닫기 · , / . 또는 방향키 좌우로 넘기기|{Notes} 閉じる · , / . または方向キー左右でページ移動
+Prólogo|Prologue|Prologue|Prolog|Prólogo|序章|프롤로그|序章
+Sueño|Dream|Rêve|Traum|Sonho|梦境|꿈|夢
+Vigilancia|Surveillance|Surveillance|Überwachung|Vigilância|监控|감시|監視
+Realidad|Reality|Réalité|Realität|Realidade|现实|현실|現実
+Cámara de seguridad|Security camera|Caméra de sécurité|Überwachungskamera|Câmera de segurança|监控摄像头|감시 카메라|監視カメラ
+Observación directa|Direct observation|Observation directe|Eigene Beobachtung|Observação direta|直接观察|직접 관찰|目視
+Silla de la sala de reuniones|Meeting room chair|Chaise de la salle de réunion|Stuhl im Besprechungsraum|Cadeira da sala de reuniões|会议室的椅子|회의실 의자|会議室の椅子
+La silla cambió de sitio sin que nadie la tocara. Dejé constancia de su movimiento.|The chair moved without anyone touching it. I recorded the movement.|La chaise a bougé sans que personne ne la touche. J’ai noté le déplacement.|Der Stuhl hat sich bewegt, ohne dass ihn jemand berührt hat. Ich habe es notiert.|A cadeira mudou de lugar sem ninguém tocar nela. Registrei o movimento.|没人碰椅子，它却移动了。我记下了这一幕。|아무도 건드리지 않았는데 의자가 움직였다. 그 움직임을 기록했다.|誰も触れていないのに椅子が動いた。その動きを記録した。
+El reloj mostraba un pentagrama. Reporté la alteración antes de continuar la ronda.|The clock showed a pentagram. I reported it before resuming patrol.|Une étoile à cinq branches est apparue sur l’horloge. Je l’ai signalée avant de reprendre ma ronde.|Auf der Uhr war ein Pentagramm. Ich habe es vor dem weiteren Rundgang gemeldet.|O relógio mostrava um pentagrama. Reportei antes de continuar a ronda.|钟上出现了五芒星。我报告后继续巡逻。|시계에 오각별이 나타났다. 신고한 뒤 순찰을 계속했다.|時計に五芒星が現れた。報告して巡回に戻った。
+El reloj permanecía detenido en las 03:13. Su hora no coincidía con el paso del tiempo.|The clock stayed at 03:13 even as time passed.|L’horloge restait bloquée à 03:13 malgré le temps qui passait.|Die Uhr blieb auf 03:13 stehen, obwohl die Zeit verging.|O relógio continuava parado às 03:13 mesmo com o passar do tempo.|时间在流逝，钟却一直停在03:13。|시간이 흘러도 시계는 03:13에 멈춰 있었다.|時が過ぎても時計は03:13のままだった。
+La taza seguía llena. Registré el comportamiento extraño del café.|The cup stayed full. I noted the strange behavior of the coffee.|La tasse restait pleine. J’ai noté le comportement étrange du café.|Die Tasse blieb voll. Ich habe das seltsame Verhalten des Kaffees notiert.|A xícara continuava cheia. Registrei o comportamento estranho do café.|杯子始终是满的。我记录了咖啡的异常情况。|잔은 계속 가득 차 있었다. 커피의 이상 현상을 기록했다.|カップは満杯のままだ。コーヒーの異変を記録した。
+La figura del retrato cambió de pose. El cuadro ya no era como lo había visto antes.|The figure in the portrait changed pose. The painting looked different.|Le personnage du portrait a changé de pose. Le tableau n’était plus le même.|Die Person im Porträt hat ihre Haltung geändert. Das Bild sah anders aus.|A figura do retrato mudou de pose. O quadro já não era o mesmo.|画像中的人物换了姿势。画和之前不一样了。|초상화 속 인물의 자세가 바뀌었다. 전과 다른 그림이었다.|肖像画の人物の姿勢が変わった。前に見た絵と違う。
+El indicador del ascensor mostraba un piso que no correspondía. Anoté la alteración del número.|The elevator displayed the wrong floor. I noted the change.|L’ascenseur affichait le mauvais étage. J’ai noté le changement.|Der Aufzug zeigte das falsche Stockwerk an. Ich habe die Änderung notiert.|O elevador indicava o andar errado. Anotei a mudança.|电梯显示的楼层有误。我记下了数字的变化。|엘리베이터 층수가 맞지 않았다. 바뀐 숫자를 기록했다.|エレベーターの階数表示がおかしい。数字の変化を記録した。
+El cartel de SALIDA apuntaba hacia una pared. La señal no conducía a una salida.|The EXIT sign pointed at a wall. There was no exit there.|Le panneau SORTIE indiquait un mur. Il n’y avait aucune issue.|Das Ausgangsschild zeigte auf eine Wand. Dort war kein Ausgang.|A placa de SAÍDA apontava para uma parede. Não havia saída ali.|出口标志指向一堵墙。那里没有出口。|출구 표지판은 벽을 가리켰다. 출구는 없었다.|出口の標識が壁を指していた。そこに出口はなかった。
+Apareció una puerta donde antes había una pared. Reporté el cambio en el pasillo.|A door appeared where a wall used to be. I reported the change in the hallway.|Une porte a remplacé un mur. J’ai signalé ce changement dans le couloir.|Wo vorher eine Wand war, erschien eine Tür. Ich meldete die Änderung im Flur.|Uma porta surgiu no lugar de uma parede. Reportei a mudança no corredor.|原来是墙的地方出现了一扇门。我报告了走廊的变化。|벽이 있던 곳에 문이 생겼다. 복도의 변화를 신고했다.|壁だった場所にドアが現れた。廊下の異変を報告した。
+Encontré la máscara Diablo Huma. Apagué la linterna y pude reportar su aparición.|I found the Diablo Huma mask. I turned off the flashlight and was able to report it.|J’ai trouvé le masque Diablo Huma. J’ai éteint la lampe pour le signaler.|Ich fand die Diablo-Huma-Maske. Als ich die Lampe ausschaltete, konnte ich sie melden.|Encontrei a máscara Diablo Huma. Apaguei a lanterna e consegui reportá-la.|我发现了迪亚布罗·乌马面具。关掉手电筒后，我才能报告它。|디아블로 우마 가면을 발견했다. 손전등을 끄자 신고할 수 있었다.|ディアブロ・ウマの仮面を見つけた。懐中電灯を消すと報告できた。
+Un sujeto apareció en la sala de servidores. Reporté su presencia antes de que desapareciera.|A man appeared in the server room. I reported him before he vanished.|Un homme est apparu dans la salle des serveurs. Je l’ai signalé avant qu’il disparaisse.|Ein Mann erschien im Serverraum. Ich meldete ihn, bevor er verschwand.|Um homem apareceu na sala de servidores. Reportei antes que sumisse.|服务器机房里出现了一个男人。我在他消失前报告了他。|서버실에 남자가 나타났다. 사라지기 전에 신고했다.|サーバー室に男が現れた。消える前に報告した。
+El maniquí químico comenzó a emitir un humo verde anómalo tras colocar los objetos. Reporté la 5.ª anomalía.|After I placed the objects, the chemist mannequin emitted green smoke. I reported the fifth anomaly.|Une fois les objets placés, le mannequin de chimiste a dégagé une fumée verte. J’ai signalé la cinquième anomalie.|Nach dem Platzieren der Gegenstände stieg grüner Rauch aus der Chemikerpuppe. Ich meldete die fünfte Anomalie.|Após colocar os objetos, o manequim de químico soltou fumaça verde. Reportei a quinta anomalia.|放好物品后，化学家模型冒出了绿烟。我报告了第五处异常。|물건을 놓자 화학자 마네킹에서 녹색 연기가 났다. 다섯 번째 이상 현상을 신고했다.|物を置くと化学者のマネキンから緑の煙が出た。5件目の異常を報告した。
+Una persona aparecía en una cámara de seguridad. Registré su presencia en el monitor.|Someone appeared on a security camera. I logged the sighting on the monitor.|Une personne est apparue sur une caméra de sécurité. J’ai noté sa présence à l’écran.|Eine Person war auf der Überwachungskamera zu sehen. Ich habe die Sichtung notiert.|Uma pessoa apareceu numa câmera. Registrei sua presença no monitor.|监控画面中出现了一个人。我记下了这次目击。|감시 카메라에 사람이 나타났다. 화면에 보인 모습을 기록했다.|監視カメラに人が映った。モニターで確認して記録した。
+Observé una alteración en este objeto y la reporté durante la ronda.|I noticed a change in this object and reported it on patrol.|J’ai remarqué une modification de cet objet et je l’ai signalée pendant la ronde.|Mir fiel eine Veränderung an diesem Objekt auf. Ich meldete sie beim Rundgang.|Notei uma mudança neste objeto e a reportei durante a ronda.|巡逻时我注意到这个物品的变化并作了报告。|순찰 중 이 물건의 변화를 발견하고 신고했다.|巡回中にこの物の変化に気づき、報告した。
+Turno nocturno|Night shift|Service de nuit|Nachtschicht|Turno noturno|夜班|야간 근무|夜勤
+Persona que solo sale en una cámara|Person on one camera only|Silhouette sur une seule caméra|Person auf nur einer Kamera|Pessoa em só uma câmera|只在一台监控出现的人|카메라 한 대에만 보이는 사람|1台にだけ映る人影
+Puerta donde había pared|Door in place of a wall|Porte à la place du mur|Tür statt Wand|Porta no lugar da parede|墙上出现的门|벽에 생긴 문|壁に出現したドア
+Taza que siempre está llena|Always-full cup|Tasse toujours pleine|Immer volle Tasse|Xícara sempre cheia|总是满的杯子|늘 가득 찬 잔|常に満杯のカップ
+Ascensor que marca el piso 31|Elevator showing floor 31|Ascenseur au 31e étage|Aufzug zeigt Etage 31|Elevador no andar 31|电梯显示31楼|31층을 가리키는 엘리베이터|31階を示すエレベーター
+Cartel de SALIDA que apunta a la pared|EXIT sign pointing at a wall|Panneau SORTIE vers le mur|Ausgangsschild zur Wand|Placa de SAÍDA para a parede|指向墙的出口标志|벽을 가리키는 출구 표지판|壁を指す出口標識
+Reloj parado en 03:13|Clock stuck at 03:13|Horloge figée à 03:13|Uhr steht auf 03:13|Relógio parado às 03:13|停在03:13的钟|03:13에 멈춘 시계|03:13で止まった時計
+Retrato que cambia de pose|Portrait changing pose|Portrait qui change de pose|Bild mit anderer Haltung|Retrato que muda de pose|姿势变化的画像|자세가 바뀌는 초상화|姿勢が変わる肖像画
+Silla que cambia de sitio|Moving chair|Chaise qui se déplace|Verrückter Stuhl|Cadeira que se move|移动的椅子|움직이는 의자|動く椅子
+Reloj Pentagrama|Pentagram clock|Horloge au pentagramme|Pentagrammuhr|Relógio com pentagrama|五芒星时钟|오각별 시계|五芒星の時計
+Taza de Café|Coffee cup|Tasse de café|Kaffeetasse|Xícara de café|咖啡杯|커피잔|コーヒーカップ
+Persona Elegante|Well-dressed man|Homme élégant|Eleganter Mann|Homem elegante|衣着考究的男人|정장 차림의 남자|正装の男
+Máscara Diablo Huma|Diablo Huma mask|Masque Diablo Huma|Diablo-Huma-Maske|Máscara Diablo Huma|迪亚布罗·乌马面具|디아블로 우마 가면|ディアブロ・ウマの仮面
+Maniquí Químico|Chemist mannequin|Mannequin de chimiste|Chemikerpuppe|Manequim de químico|化学家模型|화학자 마네킹|化学者のマネキン
+Maniquí Eléctrico|Electrician mannequin|Mannequin électricien|Elektrikerpuppe|Manequim eletricista|电工模型|전기 기사 마네킹|電気技師のマネキン
+Maniquí Policía|Police mannequin|Mannequin policier|Polizistenpuppe|Manequim policial|警察模型|경찰 마네킹|警官のマネキン
+Cafetera|Coffee maker|Cafetière|Kaffeemaschine|Cafeteira|咖啡机|커피 머신|コーヒーメーカー
+Teléfono Vintage|Vintage phone|Téléphone ancien|Altes Telefon|Telefone antigo|老式电话|구식 전화기|古い電話
+Taza de Café (Vacía)|Coffee cup (empty)|Tasse de café (vide)|Kaffeetasse (leer)|Xícara de café (vazia)|咖啡杯（空）|커피잔 (비어 있음)|コーヒーカップ（空）
+Taza de Café: Tomar café [E]  ·  ¿Deseas reportar que encontraste una anomalía? [R]|[E] Drink coffee · [R] Report anomaly|[E] Boire le café · [R] Signaler|[E] Kaffee trinken · [R] Melden|[E] Tomar café · [R] Reportar|[E] 喝咖啡 · [R] 报告异常|[E] 커피 마시기 · [R] 신고|[E] コーヒーを飲む · [R] 報告
+Estéreo|Stereo|Stéréo|Stereo|Estéreo|立体声|스테레오|ステレオ
+Clic o|Click or|Clic ou|Klick oder|Clique ou|点击或|클릭 또는|クリックまたは
+ver una cámara  ·  {Back} salir|view camera  ·  {Back} exit|voir la caméra  ·  {Back} quitter|Kamera ansehen  ·  {Back} zurück|ver câmera  ·  {Back} sair|查看监控  ·  {Back} 退出|카메라 보기  ·  {Back} 종료|カメラ表示  ·  {Back} 戻る
+Debo recoger mi linterna para empezar el turno|I need my flashlight to start my shift.|Il me faut ma lampe pour prendre mon service.|Ich brauche meine Taschenlampe für die Schicht.|Preciso pegar a lanterna para começar o turno.|我得拿上手电筒才能开始值班。|근무를 시작하려면 손전등을 챙겨야 해.|勤務を始めるには懐中電灯が必要だ。
+Creo que debería revisar las cámaras, tal vez encuentre algo.|I should check the cameras. Maybe I'll find something.|Je devrais vérifier les caméras. Je trouverai peut-être quelque chose.|Ich sollte die Kameras prüfen. Vielleicht finde ich etwas.|Acho que devo verificar as câmeras. Talvez encontre algo.|我应该看看监控，也许能发现什么。|카메라를 확인해 봐야겠어. 뭔가 보일지도 몰라.|カメラを確認しよう。何か見つかるかもしれない。
+Noche 3 · Busca la linterna. El ascensor de CAM 03 lleva al piso 12.|Night 3 · Find the flashlight. The elevator on CAM 03 leads to floor 12.|Nuit 3 · Trouvez la lampe. L’ascenseur de la CAM 03 mène au 12e étage.|Nacht 3 · Finde die Taschenlampe. Der Aufzug an CAM 03 führt zur 12. Etage.|Noite 3 · Encontre a lanterna. O elevador da CAM 03 leva ao 12º andar.|第3夜 · 找到手电筒。03号监控处的电梯通往12楼。|3일 밤 · 손전등을 찾으세요. CAM 03의 엘리베이터는 12층으로 갑니다.|第3夜 · 懐中電灯を探す。CAM 03のエレベーターで12階へ。
+Dirígete al cuarto de servidores para restaurar la energía|Go to the server room to restore power.|Allez dans la salle des serveurs pour rétablir le courant.|Stelle im Serverraum den Strom wieder her.|Vá à sala dos servidores para restaurar a energia.|去机房恢复供电。|서버실에서 전력을 복구하세요.|サーバー室で電力を復旧する。
+Circuito restablecido. La llamada ya puede pasar.|Circuit restored. The call can come through now.|Circuit rétabli. L’appel peut passer.|Stromkreis wiederhergestellt. Der Anruf kann durchkommen.|Circuito restaurado. A ligação já pode passar.|电路已恢复。现在可以接通电话了。|회로 복구 완료. 이제 전화가 연결됩니다.|回路が復旧した。電話がつながるようになった。
+Tomaste un buen café|You had a good cup of coffee.|Vous avez pris un bon café.|Der Kaffee hat gutgetan.|Você tomou um bom café.|你喝了一杯好咖啡。|맛있는 커피를 마셨다.|おいしいコーヒーを飲んだ。
+No puedes reportar desde las cámaras. Debes verificar la zona en persona.|Check the area in person. You can't report from the cameras.|Vérifiez sur place. Impossible de signaler depuis les caméras.|Prüfe den Bereich vor Ort. Meldungen per Kamera sind nicht möglich.|Verifique o local pessoalmente. Não dá para reportar pelas câmeras.|无法通过监控报告。请亲自前往检查。|카메라로 신고할 수 없습니다. 직접 확인하세요.|カメラからは報告できない。現場で確認する。
+Apártate del marco para cerrar la puerta.|Step away from the door frame to close the door.|Éloignez-vous du cadre pour fermer la porte.|Tritt vom Türrahmen zurück, um die Tür zu schließen.|Afaste-se do batente para fechar a porta.|离开门框再关门。|문틀에서 떨어져 문을 닫으세요.|ドアを閉めるには枠から離れる。
+Puerta cerrada.|Door closed.|Porte fermée.|Tür geschlossen.|Porta fechada.|门已关闭。|문 닫힘.|ドアを閉めた。
+Puerta abierta.|Door opened.|Porte ouverte.|Tür geöffnet.|Porta aberta.|门已打开。|문 열림.|ドアを開けた。
+Debes cerrar la advertencia para poder reportar.|Dismiss the warning before reporting.|Fermez l’avertissement avant de signaler.|Schließe zuerst die Warnung.|Feche o aviso antes de reportar.|报告前请关闭警告。|경고창을 닫고 신고하세요.|警告を閉じてから報告する。
+Debes apagar la linterna para reportar la Máscara Diablo Huma.|Turn off the flashlight to report the Diablo Huma mask.|Éteignez la lampe pour signaler le masque Diablo Huma.|Schalte die Lampe aus, um die Diablo-Huma-Maske zu melden.|Apague a lanterna para reportar a máscara Diablo Huma.|关掉手电筒才能报告迪亚布罗·乌马面具。|손전등을 끄고 디아블로 우마 가면을 신고하세요.|懐中電灯を消してからディアブロ・ウマの仮面を報告する。
+Estás demasiado lejos para identificar la anomalía. Acércate más.|Too far to identify the anomaly. Move closer.|Trop loin pour identifier l’anomalie. Approchez.|Zu weit entfernt. Geh näher an die Anomalie heran.|Muito longe para identificar a anomalia. Aproxime-se.|距离太远，无法识别异常。请靠近。|너무 멉니다. 더 가까이 가세요.|遠すぎて異常を特定できない。もっと近づく。
+El teléfono está sonando. Debes contestar la llamada con [E].|The phone is ringing. Press [E] to answer.|Le téléphone sonne. Appuyez sur [E] pour répondre.|Das Telefon klingelt. Drücke [E] zum Abheben.|O telefone está tocando. Pressione [E] para atender.|电话响了。按 [E] 接听。|전화가 울립니다. [E]로 받으세요.|電話が鳴っている。[E] で出る。
+Llamada en curso...|Call in progress…|Appel en cours…|Gespräch läuft…|Chamada em curso…|通话中…|통화 중…|通話中…
+No puedes reportar el teléfono antes de contestar.|Answer the phone before reporting it.|Décrochez avant de signaler le téléphone.|Nimm vor dem Melden den Anruf an.|Atenda antes de reportar o telefone.|先接听，再报告电话。|전화를 받은 후 신고하세요.|電話に出てから報告する。
+Ya reportaste este objeto.|You already reported this object.|Objet déjà signalé.|Bereits gemeldet.|Objeto já reportado.|此物品已报告。|이미 신고한 물건입니다.|この物は報告済みだ。
+Se ha desbloqueado un nuevo lugar. Las anomalías han aumentado.|New area unlocked. There are more anomalies.|Nouvelle zone ouverte. Les anomalies se multiplient.|Neuer Bereich geöffnet. Es gibt mehr Anomalien.|Nova área liberada. As anomalias aumentaram.|已解锁新区域。异常增加了。|새 구역 개방. 이상 현상이 늘었습니다.|新たな区域が開放され、異常が増えた。
+Luces completas. Pulsa el botón rojo del panel.|All lights on. Press the red button.|Voyants allumés. Appuyez sur le bouton rouge.|Alle Lampen an. Drücke den roten Knopf.|Luzes acesas. Aperte o botão vermelho.|灯已全亮。按红色按钮。|모두 켜졌습니다. 빨간 버튼을 누르세요.|全点灯。赤いボタンを押す。
+Una extraña máscara ha aparecido a tus espaldas|A strange mask has appeared behind you.|Un masque étrange est apparu derrière vous.|Hinter dir ist eine seltsame Maske erschienen.|Uma máscara estranha apareceu atrás de você.|你身后出现了一副奇怪的面具。|뒤에 이상한 가면이 나타났다.|背後に奇妙な仮面が現れた。
+Al diablo huma no le gusta la luz directa|Diablo Huma dislikes direct light.|Diablo Huma n’aime pas la lumière directe.|Diablo Huma mag kein direktes Licht.|Diablo Huma não gosta de luz direta.|迪亚布罗·乌马不喜欢直射光。|디아블로 우마는 직접 비추는 빛을 싫어한다.|ディアブロ・ウマは光を直接当てられるのを嫌う。
+Tienes que dejar el objeto donde estaba para tomar otro|Return this item before taking another.|Remettez cet objet à sa place avant d’en prendre un autre.|Lege den Gegenstand zurück, bevor du einen anderen nimmst.|Devolva o objeto antes de pegar outro.|先放回原物才能拿其他物品。|다른 물건을 집으려면 먼저 제자리에 놓으세요.|別の物を取る前に元の場所に戻す。
+El técnico no necesita ese objeto|The technician doesn't need that item.|Le technicien n’a pas besoin de cet objet.|Der Techniker braucht diesen Gegenstand nicht.|O técnico não precisa desse objeto.|技术员不需要这件物品。|기술자에게 필요 없는 물건입니다.|技師にこの物は必要ない。
+Apártate de la puerta para que pueda terminar de moverse.|Step clear of the moving door.|Éloignez-vous de la porte en mouvement.|Tritt von der Tür zurück.|Afaste-se da porta em movimento.|请远离正在移动的门。|움직이는 문에서 떨어지세요.|動いているドアから離れる。
+Piso 12 · Administración. El pasillo está a tu espalda.|Floor 12 · Administration. The hallway is behind you.|12e étage · Administration. Le couloir est derrière vous.|12. Stock · Verwaltung. Der Flur ist hinter dir.|12º andar · Administração. O corredor está atrás de você.|12楼 · 行政区。走廊在你身后。|12층 · 관리부. 복도는 뒤쪽입니다.|12階 · 管理部。廊下は背後にある。
+Piso 13 · Vigilancia|Floor 13 · Security|13e étage · Sécurité|13. Stock · Wachdienst|13º andar · Vigilância|13楼 · 安保区|13층 · 경비실|13階 · 警備室
+[E] Ascensor · Bajar al piso 12|[E] Elevator · Down to floor 12|[E] Ascenseur · Descendre au 12e|[E] Aufzug · Zum 12. Stock|[E] Elevador · Descer ao 12º andar|[E] 电梯 · 下到12楼|[E] 엘리베이터 · 12층으로 내려가기|[E] エレベーター · 12階へ下りる
+[E] Ascensor · Subir al piso 13|[E] Elevator · Up to floor 13|[E] Ascenseur · Monter au 13e|[E] Aufzug · Zum 13. Stock|[E] Elevador · Subir ao 13º andar|[E] 电梯 · 上到13楼|[E] 엘리베이터 · 13층으로 올라가기|[E] エレベーター · 13階へ上がる
+Sujeto en Servidores|Man in server room|Homme dans la salle des serveurs|Mann im Serverraum|Homem na sala dos servidores|机房里的男人|서버실의 남자|サーバー室の男
+FALSA ALARMA|FALSE ALARM|FAUSSE ALERTE|FEHLALARM|ALARME FALSO|误报|오인 신고|誤報
+No puedes reportar todavía. Debes inspeccionar la zona ({0}s)|Inspect the area before reporting ({0}s)|Inspectez la zone avant de signaler ({0}s)|Prüfe erst den Bereich ({0}s)|Inspecione a área antes de reportar ({0}s)|请先检查区域（{0}秒）|먼저 구역을 확인하세요 ({0}초)|報告する前に周囲を調べる（{0}秒）
+[E] Abrir|[E] Open|[E] Ouvrir|[E] Öffnen|[E] Abrir|[E] 打开|[E] 열기|[E] 開ける
+[E] Cerrar|[E] Close|[E] Fermer|[E] Schließen|[E] Fechar|[E] 关闭|[E] 닫기|[E] 閉める

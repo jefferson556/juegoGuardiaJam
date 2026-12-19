@@ -60,6 +60,8 @@ namespace Piso13.Realidad.UI
                 _activeRoutine = null;
             }
 
+            sender = Turno0313.DemoLanguage.Narrative(sender);
+            message = Turno0313.DemoLanguage.Narrative(message);
             Color accent = senderColor ?? UIAnimator.Mint;
             if (_senderText != null)
             {

@@ -92,7 +92,7 @@ namespace Turno0313
                 return;
             shown = true;
             ShownAt = Time.time;
-            GameMessages.Show("Me quedé dormido... Tengo que despertar.", 4f);
+            GameMessages.Show("Me quedé dormido... Tengo que despertar.", 4f, narrative: true);
             Appeared?.Invoke();
         }
 

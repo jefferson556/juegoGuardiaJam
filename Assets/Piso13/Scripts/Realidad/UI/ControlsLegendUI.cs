@@ -20,6 +20,7 @@ namespace Piso13.Realidad.UI
 
         bool _isExpanded;
         bool _canToggle;
+        int language = -1;
         InputPrompts.Scheme _lastScheme = (InputPrompts.Scheme)(-1);
 
         public bool IsExpanded => _isExpanded;
@@ -59,7 +60,7 @@ namespace Piso13.Realidad.UI
                 RefreshTexts();
             }
 
-            if (InputPrompts.Current != _lastScheme)
+            if (InputPrompts.Current != _lastScheme || language != DemoSettings.Current.language)
             {
                 RefreshTexts();
             }
@@ -88,6 +89,7 @@ namespace Piso13.Realidad.UI
         {
             var scheme = InputPrompts.Current;
             _lastScheme = scheme;
+            language = DemoSettings.Current.language;
 
             if (_hintKeyText != null)
             {
@@ -95,7 +97,7 @@ namespace Piso13.Realidad.UI
             }
             if (_hintLabelText != null)
             {
-                _hintLabelText.text = _isExpanded ? "Ocultar botones" : "Ver botones";
+                _hintLabelText.text = DemoLanguage.T(_isExpanded ? "Ocultar botones" : "Ver botones");
             }
             if (_controlsListText != null)
             {
@@ -108,13 +110,13 @@ namespace Piso13.Realidad.UI
                 string kPause = scheme == InputPrompts.Scheme.Keyboard ? "ESC" : (scheme == InputPrompts.Scheme.PlayStation ? "OPTIONS" : "MENÚ");
 
                 _controlsListText.text =
-                    $"<color=#78D9B5><b>[{kInteract}]</b></color>  Interactuar / Puerta / Casillero\n" +
-                    $"<color=#78D9B5><b>[{kReport}]</b></color>  Reportar anomalía\n" +
-                    $"<color=#78D9B5><b>[{kFlash}]</b></color>  Linterna\n" +
-                    $"<color=#78D9B5><b>[{kCrouch}]</b></color>  Agacharse\n" +
-                    $"<color=#78D9B5><b>[{kCam}]</b></color>  Cámaras CCTV\n" +
-                    $"<color=#78D9B5><b>[{kNotes}]</b></color>  Libreta\n" +
-                    $"<color=#78D9B5><b>[{kPause}]</b></color>  Pausa";
+                    $"<color=#78D9B5><b>[{kInteract}]</b></color>  {DemoLanguage.T("Interactuar / Puerta / Casillero")}\n" +
+                    $"<color=#78D9B5><b>[{kReport}]</b></color>  {DemoLanguage.T("Reportar anomalía")}\n" +
+                    $"<color=#78D9B5><b>[{kFlash}]</b></color>  {DemoLanguage.T("Linterna")}\n" +
+                    $"<color=#78D9B5><b>[{kCrouch}]</b></color>  {DemoLanguage.T("Agacharse")}\n" +
+                    $"<color=#78D9B5><b>[{kCam}]</b></color>  {DemoLanguage.T("Cámaras CCTV")}\n" +
+                    $"<color=#78D9B5><b>[{kNotes}]</b></color>  {DemoLanguage.T("Libreta")}\n" +
+                    $"<color=#78D9B5><b>[{kPause}]</b></color>  {DemoLanguage.T("Pausa")}";
             }
         }
 

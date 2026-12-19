@@ -146,7 +146,7 @@ namespace Turno0313
             if (string.IsNullOrEmpty(text))
                 return;
             var flat = Flat(style);
-            var lines = text.Split('\n');
+            var lines = DemoLanguage.T(text).Split('\n');
             float lineHeight = flat.CalcSize(new GUIContent("Ay")).y;
             float total = lineHeight * lines.Length;
             var anchor = style.alignment;
@@ -201,7 +201,7 @@ namespace Turno0313
             flat.normal.textColor = style.normal.textColor;
             flat.fontSize = style.fontSize;
             flat.fontStyle = style.fontStyle;
-            flat.font = style.font;
+            flat.font = DemoLanguage.Font;
             return flat;
         }
 

@@ -13,6 +13,7 @@ namespace Turno0313
         [SerializeField] float helpSeconds = 12f;
 
         string message;
+        bool narrativeMessage;
         float messageUntil;
         bool panel;
         GUIStyle label, small, box;
@@ -20,8 +21,9 @@ namespace Turno0313
         void OnEnable() => GameMessages.Shown += OnMessage;
         void OnDisable() => GameMessages.Shown -= OnMessage;
 
-        void OnMessage(string text, float seconds)
+        void OnMessage(string text, float seconds, bool narrative)
         {
+            narrativeMessage = narrative;
             message = text;
             messageUntil = Time.time + seconds;
         }
@@ -71,17 +73,20 @@ namespace Turno0313
             // Keys and buttons follow the device in use (InputPrompts).
             var prompt = new StringBuilder();
             if (steering && interactor && interactor.Current)
-                prompt.Append("{Interact} ").Append(interactor.Current.Prompt);
+                prompt.Append("{Interact} ").Append(DemoLanguage.T(interactor.Current.Prompt));
             if (steering && reporter && reporter.Aiming)
-                prompt.Append(prompt.Length > 0 ? "     " : "").Append("{Report} Reportar");
+                prompt.Append(prompt.Length > 0 ? "     " : "").Append("{Report} ").Append(DemoLanguage.T("Reportar"));
             if (prompt.Length > 0)
                 InputPrompts.Label(new Rect(0, h / 2 + 34, w, 34), prompt.ToString(), label, true);
 
             if (!string.IsNullOrEmpty(message) && Time.time < messageUntil)
-                InputPrompts.Label(new Rect(0, h * .72f, w, 40), message, label, true);
+            {
+                if (narrativeMessage) { if (Time.timeScale > 0) DemoLanguage.DrawCaption(DemoLanguage.Narrative(message)); }
+                else InputPrompts.Label(new Rect(0, h * .72f, w, 40), message, label, true);
+            }
 
             if (Time.timeSinceLevelLoad < helpSeconds)
-                InputPrompts.Label(new Rect(24, 20, 1200, 26), "{Move} moverse · {Run} correr · {Interact} interactuar · {Report} reportar · {Flashlight} linterna · {Notes} bitácora · {Pause} pausa"
+                InputPrompts.Label(new Rect(24, 20, 1200, 26), DemoLanguage.T("{Move} moverse · {Interact} interactuar · {Report} reportar · {Flashlight} linterna · {Notes} bitácora · {Pause} pausa") + " · {Run} " + DemoLanguage.T("Correr")
                     + (!InputPrompts.UsingGamepad && (Application.isEditor || Debug.isDebugBuild) ? " · [F1] pruebas" : ""), small, true);
 
             if (steering && Cursor.lockState != CursorLockMode.Locked)

@@ -191,7 +191,8 @@ namespace Turno0313
                 textStyle.fontSize = Mathf.RoundToInt(80 * Screen.height / 1080f);
                 textStyle.normal.textColor = new Color(1f, .2f, .12f);
                 GUI.color = new Color(1, 1, 1, textAlpha);
-                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), wakeText, textStyle);
+                textStyle.font = DemoLanguage.Font;
+                GUI.Label(new Rect(0, 0, Screen.width, Screen.height), DemoLanguage.Narrative(wakeText), textStyle);
             }
 
             GUI.color = Color.white;

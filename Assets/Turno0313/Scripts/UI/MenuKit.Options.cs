@@ -91,23 +91,24 @@ namespace Turno0313
             float w = Mathf.Min(860, Width - 40), x = (Width - w) / 2;
             var panel = new Rect(x, 35, w, 650);
             GUI.color = FillColor(Accent); Border(panel); GUI.color = Color.white;
-            Heading(new Rect(x + 25, 50, w - 50, 40), "O P C I O N E S");
-            string[] tabs = { "Controles", "Video", "Sonido" };
+            Heading(new Rect(x + 25, 50, w - 50, 40), "Opciones");
+            string[] tabs = { "Controles", "Video", "Sonido", "Idioma" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 int tab = i;
-                Button(new Rect(x + 25 + i * (w - 50) / 3, 104, (w - 65) / 3, 42), tabs[i],
+                Button(new Rect(x + 25 + i * (w - 50) / tabs.Length, 104, (w - 70) / tabs.Length, 42), tabs[i],
                     () => { CancelBinding(); optionTab = tab; optionPage = 0; Reset(); }, selected: optionTab == i);
             }
             if (capturing != null)
             {
-                Text(new Rect(x + 25, 190, w - 50, 100), captureTitle + ": pulsa " + (bindPad ? "un botón del mando" : "una tecla") + ". Esc cancela. Tiempo máximo: 10 segundos.");
+                Text(new Rect(x + 25, 190, w - 50, 100), DemoLanguage.T(captureTitle) + " · " + DemoLanguage.T(bindPad ? "Pulsa un botón del mando" : "Pulsa una tecla") + "  (Esc / 10 s)");
                 if (bindPad && Gamepad.current != null && Gamepad.current.buttonEast.wasPressedThisFrame) CancelBinding();
                 Button(new Rect(x + 25, 330, w - 50, 42), "Cancelar", CancelBinding);
             }
             else if (optionTab == 0) ControlsOptions(x + 25, w - 50);
             else if (optionTab == 1) VideoOptions(x + 25, w - 50);
-            else SoundOptions(x + 25, w - 50);
+            else if (optionTab == 2) SoundOptions(x + 25, w - 50);
+            else Languages(x + 25, w - 50, 192);
             if (capturing == null)
             {
                 Button(new Rect(x + 25, 568, w - 50, 36), "Restablecer esta pestaña", () => DemoSettings.Current.RestoreTab(optionTab));
@@ -119,10 +120,10 @@ namespace Turno0313
         {
             var s = DemoSettings.Current;
             Small(new Rect(x, 154, w, 24), Gamepad.current == null ? "Sin mando conectado" : Gamepad.current.displayName);
-            Button(new Rect(x, 182, w, 34), "Editar bindings: " + (bindPad ? "Mando" : "Teclado"), () => { bindPad = !bindPad; optionPage = 0; Reset(); });
+            Button(new Rect(x, 182, w, 34), DemoLanguage.T("Editar bindings") + " · " + DemoLanguage.T(bindPad ? "Mando" : "Teclado"), () => { bindPad = !bindPad; optionPage = 0; Reset(); });
             string[] symbols = { "Automático", "PS5", "Xbox" };
             Action<int> scheme = d => { s.symbols = (s.symbols + d + 3) % 3; s.Save(); };
-            Button(new Rect(x, 222, w, 34), "Símbolos del mando: " + symbols[s.symbols], () => scheme(1), scheme);
+            Button(new Rect(x, 222, w, 34), DemoLanguage.T("Símbolos del mando") + " · " + DemoLanguage.T(symbols[s.symbols]), () => scheme(1), scheme);
             OptionSlider(new Rect(x, 262, w, 34), "Sensibilidad", s.sensitivity, .3f, 2, v => { s.sensitivity = v; s.Save(); });
             var rows = BindingRows();
             int pages = Mathf.CeilToInt(rows.Count / (float)RowsPerPage);
@@ -130,32 +131,27 @@ namespace Turno0313
             for (int i = 0; i < RowsPerPage && i + optionPage * RowsPerPage < rows.Count; i++)
             {
                 var row = rows[i + optionPage * RowsPerPage];
-                Button(new Rect(x, 302 + i * 35, w, 30), row.title + "   ·   " + row.action.GetBindingDisplayString(row.index), () => Capture(row));
+                Button(new Rect(x, 302 + i * 35, w, 30), DemoLanguage.T(row.title) + "   ·   " + row.action.GetBindingDisplayString(row.index), () => Capture(row));
             }
             Button(new Rect(x, 518, w * .48f, 32), "← Anterior", () => { optionPage = (optionPage + pages - 1) % pages; Reset(); });
-            Button(new Rect(x + w * .52f, 518, w * .48f, 32), "Siguiente " + (optionPage + 1) + "/" + pages + " →", () => { optionPage = (optionPage + 1) % pages; Reset(); });
+            Button(new Rect(x + w * .52f, 518, w * .48f, 32), DemoLanguage.T("Siguiente") + " " + (optionPage + 1) + "/" + pages + " →", () => { optionPage = (optionPage + 1) % pages; Reset(); });
         }
         void VideoOptions(float x, float w)
         {
             var s = DemoSettings.Current;
-            for (int i = 0; i < 8; i++)
-            {
-                GUI.color = FillColor(new Color(i / 7f, i / 7f, i / 7f));
-                GUI.DrawTexture(new Rect(x + w * i / 8, 172, w / 8, 26), Texture2D.whiteTexture);
-            }
-            GUI.color = Color.white;
+            BrightnessGuide(new Rect(x, 172, w, 26));
             OptionSlider(new Rect(x, 220, w, 42), "Brillo", s.brightness, -.15f, .15f, v => { s.brightness = v; s.Save(); }, true);
             string[] priorities = { "Rendimiento", "Equilibrado", "Calidad" };
             Action<int> priority = d => { s.priority = (s.priority + d + 3) % 3; s.Save(); };
-            Button(new Rect(x, 290, w, 42), "Prioridad: " + priorities[s.priority], () => priority(1), priority);
-            Button(new Rect(x, 360, w, 42), "Ventana: " + (s.resolution == 0 ? "1152 × 720" : "1440 × 900"), () => { s.resolution = 1 - s.resolution; s.Save(); s.ApplyDisplay(); });
-            Button(new Rect(x, 430, w, 42), "Alternar pantalla completa: " + (s.fullscreen ? "Sí" : "No"), () => { s.fullscreen = !s.fullscreen; s.Save(); s.ApplyDisplay(); });
+            Button(new Rect(x, 290, w, 42), DemoLanguage.T("Prioridad") + " · " + DemoLanguage.T(priorities[s.priority]), () => priority(1), priority);
+            Button(new Rect(x, 360, w, 42), DemoLanguage.T("Ventana") + " · " + (s.resolution == 0 ? "1152 × 720" : "1440 × 900"), () => { s.resolution = 1 - s.resolution; s.Save(); s.ApplyDisplay(); });
+            Button(new Rect(x, 430, w, 42), DemoLanguage.T("Alternar pantalla completa") + " · " + DemoLanguage.T(s.fullscreen ? "Sí" : "No"), () => { s.fullscreen = !s.fullscreen; s.Save(); s.ApplyDisplay(); });
             Small(new Rect(x, 490, w, 50), "Los cambios de ventana se aplican en el juego compilado. Brillo y prioridad se aplican al instante.");
         }
         void SoundOptions(float x, float w)
         {
             var s = DemoSettings.Current;
-            Small(new Rect(x, 160, w, 38), "Los niveles se guardan automáticamente. Música controla el menú; ambiente controla lluvia y ventilación.");
+            SoundProfile(new Rect(x, 157, w, 40));
             OptionSlider(new Rect(x, 210, w, 40), "Volumen general", s.master, 0, 1, v => { s.master = v; s.Save(); });
             OptionSlider(new Rect(x, 267, w, 40), "Música", s.music, 0, 1, v => { s.music = v; s.Save(); });
             OptionSlider(new Rect(x, 324, w, 40), "Efectos", s.effects, 0, 1, v => { s.effects = v; s.Save(); });
@@ -166,7 +162,7 @@ namespace Turno0313
         void OptionSlider(Rect r, string label, float value, float lo, float hi, Action<float> change, bool signed = false)
         {
             string amount = signed ? (value * 100).ToString("+0;-0;0") : Mathf.RoundToInt(value * 100) + "%";
-            Button(new Rect(r.x, r.y, r.width * .47f, r.height), label + "  " + amount, () => {},
+            Button(new Rect(r.x, r.y, r.width * .47f, r.height), DemoLanguage.T(label) + "  " + amount, () => {},
                 d => change(Mathf.Clamp(value + d * (hi - lo) / 20, lo, hi)));
             var old = GUI.color;
             var slider = new Rect(r.x + r.width * .5f, r.y + r.height / 2 - 6, r.width * .48f, 22);

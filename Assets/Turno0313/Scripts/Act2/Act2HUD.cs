@@ -41,7 +41,7 @@ namespace Turno0313
             GUI.depth = -3;
             if (caption == null)
             {
-                caption = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(.95f, .9f, .82f) } };
+                caption = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 15, alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(.95f, .9f, .82f) } };
                 debug = new GUIStyle(caption) { fontSize = 12, normal = { textColor = new Color(.78f, .74f, .7f) } };
             }
 
@@ -66,7 +66,7 @@ namespace Turno0313
             GUI.DrawTexture(new Rect(x, y, barW * value, barH), Texture2D.whiteTexture);
 
             GUI.color = new Color(1, 1, 1, appear);
-            Shadowed(new Rect(x, y - 30, barW, 24), "REALIDAD", caption);
+            Shadowed(new Rect(x, y - 30, barW, 24), DemoLanguage.T("REALIDAD"), caption);
             if (dev)
                 Shadowed(new Rect(x, y + barH + 4, barW, 20), (value * 100).ToString("0") + " %   " + (reality.Rate * 100).ToString("0.00") + " %/s   (F10 −20 %)", debug);
             GUI.color = Color.white;

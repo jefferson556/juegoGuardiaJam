@@ -315,7 +315,7 @@ namespace Turno0313
 
             // Keys or gamepad buttons, whichever is in use (InputPrompts).
             string hints = Enlarged < 0
-                ? InputPrompts.Pick("Clic o [1-" + Mathf.Min(9, SecurityCamera.All.Count) + "]: ver una cámara  ·  {Back} salir",
+                ? InputPrompts.Pick(DemoLanguage.T("Clic o") + " [1-" + Mathf.Min(9, SecurityCamera.All.Count) + "]: " + DemoLanguage.T("ver una cámara  ·  {Back} salir"),
                     "{DPad} elegir  ·  {Confirm} ver una cámara  ·  {Back} salir")
                 : InputPrompts.Pick("Clic o {Report}: reportar lo que apuntas  ·  {Shoulders} cambiar de cámara  ·  {Back} volver",
                     "{Move} apuntar  ·  {Confirm} reportar  ·  {Shoulders} cambiar de cámara  ·  {Back} volver");

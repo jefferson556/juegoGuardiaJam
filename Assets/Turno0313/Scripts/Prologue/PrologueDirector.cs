@@ -31,6 +31,7 @@ namespace Turno0313 {
   Vector3 previousPlayerPosition;
   // Opening between the two Separador walls in Prologo / PrologueBuilder.
   const float OfficeDoorZ=3f,OfficeDoorHalfWidth=1.2f;
+  MenuKit menu;
   GUIStyle heading,body,small;
   readonly string[] goals={"Llegada al turno","Recoge las llaves del escritorio","Atiende el teléfono","Recoge la libreta del escritorio","Revisa la sala de reuniones","Abre tu libreta [Tab] y registra lo que viste","Vuelve a la puerta de entrada","Prólogo completado","Recoge la linterna del escritorio [E]"};
   public bool CrosshairVisible => !title && !paused && !notes && Current!=Phase.Arrival && Current!=Phase.Complete;
@@ -38,7 +39,7 @@ namespace Turno0313 {
   public Ray AimRay => player.View.ViewportPointToRay(new Vector3(.5f,.5f,0));
   public float ArrivalDuration=>cinematics?cinematics.Duration:5f;
   void Start(){
-   GameInput.Enable();objects=FindObjectsByType<PrologueTarget>(FindObjectsInactive.Include);
+   menu=new MenuKit(gameObject);GameInput.Enable();objects=FindObjectsByType<PrologueTarget>(FindObjectsInactive.Include);
    foreach(var item in objects)if(item.kind==PrologueTarget.Kind.Phone){
     phoneRing=item.gameObject.AddComponent<AudioSource>();
     phoneRing.playOnAwake=false;phoneRing.loop=true;
@@ -78,7 +79,16 @@ namespace Turno0313 {
   }
   void Update(){
    interactionHandled=false;
-   if(title || Current==Phase.Complete)return;
+   bool wasMenu=title||paused;
+   menu.Tick();
+   if(wasMenu){
+    if(!title&&!paused){interactionHandled=true;return;}
+    if(menu.HandleOptionsBack())return;
+    if(paused&&MenuKit.BackPressed()){SetPaused(false);interactionHandled=true;return;}
+    menu.Navigate();
+    return;
+   }
+   if(Current==Phase.Complete)return;
    if(GameInput.Pause.WasPressedThisFrame()){if(notes)CloseNotes();else SetPaused(!paused);}
    if(paused)return;
    if(Current==Phase.Arrival){
@@ -135,7 +145,7 @@ namespace Turno0313 {
    player.Teleport(eyes-Vector3.up*1.62f,0);player.enabled=true;Current=Phase.Phone;subtitle="";player.SetControl(true);RefreshHighlights();
    previousPlayerPosition=player.transform.position;
   }
-  public void SetPaused(bool value){if(phoneRing){if(value)phoneRing.Pause();else phoneRing.UnPause();}if(contractorVoice){if(value)contractorVoice.Pause();else contractorVoice.UnPause();}paused=value;Time.timeScale=value?0:1;player.SetControl(!value&&!notes&&Current!=Phase.Arrival&&Current!=Phase.Complete);}
+  public void SetPaused(bool value){if(phoneRing){if(value)phoneRing.Pause();else phoneRing.UnPause();}if(contractorVoice){if(value)contractorVoice.Pause();else contractorVoice.UnPause();}menu?.Reset();paused=value;Time.timeScale=value?0:1;player.SetControl(!value&&!notes&&Current!=Phase.Arrival&&Current!=Phase.Complete);}
   void CheckOfficeDoorCrossing(){
    var position=player.transform.position;
    var previous=previousPlayerPosition;
@@ -233,6 +243,7 @@ namespace Turno0313 {
   }
   void OnGUI(){
    if(heading==null){heading=new GUIStyle(GUI.skin.label){fontSize=36,fontStyle=FontStyle.Bold,wordWrap=true};body=new GUIStyle(GUI.skin.label){fontSize=22,wordWrap=true};small=new GUIStyle(GUI.skin.label){fontSize=16,wordWrap=true};}
+   heading.font=body.font=small.font=DemoLanguage.Font;
    heading.normal.textColor=body.normal.textColor=small.normal.textColor=MenuKit.Ink;
    GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(Screen.width/1280f,Screen.height/720f,1));
    if(Current==Phase.Complete){
@@ -241,39 +252,38 @@ namespace Turno0313 {
     return;
    }
    if(title||paused){
-    MenuKit.Panel(new Rect(0,0,1280,720),.94f);
-    heading.normal.textColor=MenuKit.TitleRed;
-    GUI.Label(new Rect(90,100,1000,60),"PISO 13 · PRÓLOGO",heading);
-    MenuFill(new Rect(90,163,300,3),MenuKit.Accent);
-    GUI.Label(new Rect(90,175,900,90),paused?"Pausa":"Gabriel Salcedo comienza su primer turno.\nEscucha al contratista y registra cualquier anomalía.",body);
-    if(MenuButton(new Rect(90,300,300,55),title?"COMENZAR":"CONTINUAR")){if(title)Begin();else SetPaused(false);}
-    if(!paused)GUI.Label(new Rect(90,390,1000,80),"WASD · moverse     Ratón · mirar     E · interactuar\nTab · libreta     F · linterna     Esc · pausa",body);return;
+    if(menu==null)return;
+    menu.Begin();
+    if(menu.OptionsOpen)menu.OptionsScreen();
+    else if(title&&!DemoSettings.Current.setupCompleted)menu.InitialSetup();
+    else{
+     menu.Shade(.94f);
+     float w=menu.Width-160;
+     menu.Heading(new Rect(80,108,w,52),"PISO 13 · PRÓLOGO");
+     menu.Text(new Rect(80,177,w,100),paused?"PAUSA":"Gabriel Salcedo comienza su primer turno.\nEscucha al contratista y registra cualquier anomalía.");
+     menu.Button(new Rect(80,304,330,52),title?"Comenzar":"Continuar",()=>{if(title)Begin();else SetPaused(false);},selected:true);
+     menu.Button(new Rect(80,369,330,52),"Opciones",menu.OpenOptions);
+     if(title)menu.Text(new Rect(80,472,w,100),"WASD · moverse     Ratón · mirar     E · interactuar\nTab · libreta     F · linterna     Esc · pausa");
+    }
+    menu.End();return;
    }
-   GUI.Box(new Rect(20,20,790,65),"");GUI.Label(new Rect(38,31,755,55),Current==Phase.Patrol&&officeDoor&&!officeDoor.OpenRequested?"Usa las llaves para abrir la sala de reuniones [E]":busy&&Current==Phase.Phone?"Escucha al contratista":goals[(int)Current],body);
-   if(power&&power.HasFlashlight)GUI.Label(new Rect(930,30,330,65),"[F] Linterna: "+(power.FlashlightOn?"encendida":"apagada"),small);
+   GUI.Box(new Rect(20,20,790,65),"");GUI.Label(new Rect(38,31,755,55),DemoLanguage.T(Current==Phase.Patrol&&officeDoor&&!officeDoor.OpenRequested?"Usa las llaves para abrir la sala de reuniones [E]":busy&&Current==Phase.Phone?"Escucha al contratista":goals[(int)Current]),body);
+   if(power&&power.HasFlashlight)GUI.Label(new Rect(930,30,330,65),"[F] "+DemoLanguage.T("Linterna")+" · "+DemoLanguage.T(power.FlashlightOn?"Sí":"No"),small);
    if(CrosshairVisible){
     // Two pixel bars share the exact centre used by ViewportPointToRay; no font offsets.
     GUI.DrawTexture(new Rect(634,359,12,2),Texture2D.whiteTexture);
     GUI.DrawTexture(new Rect(639,354,2,12),Texture2D.whiteTexture);
-    if(target){var centered=new GUIStyle(small){alignment=TextAnchor.MiddleCenter};GUI.Label(new Rect(340,383,600,36),Prompt(target),centered);}
+    if(target){var centered=new GUIStyle(small){alignment=TextAnchor.MiddleCenter};GUI.Label(new Rect(340,383,600,36),DemoLanguage.T(Prompt(target)),centered);}
    }
-   if(subtitle!=""){GUI.Box(new Rect(150,625,980,85),"");GUI.Label(new Rect(170,633,940,75),subtitle,body);}
-   if(Current==Phase.Arrival)GUI.Label(new Rect(950,660,300,35),"[E] Omitir llegada",small);
-   if(notes){GUI.Box(new Rect(180,635,920,65),"");GUI.Label(new Rect(205,648,875,45),recorded?"Anomalía registrada · [E / Tab] Guardar libreta":Current==Phase.Report?"Registrando anomalía... · [Tab] Guardar libreta":"[Tab] Guardar libreta y continuar la ronda",body);}
+   if(subtitle!=""){
+    const string prefix="Contratista: ";
+    DemoLanguage.DrawCaption(subtitle.StartsWith(prefix) ? DemoLanguage.Speech("Contratista",subtitle.Substring(prefix.Length)) : DemoLanguage.Sub(subtitle));
+   }
+   if(Current==Phase.Arrival)GUI.Label(new Rect(950,660,300,35),DemoLanguage.T("[E] Omitir llegada"),small);
+   if(notes){GUI.Box(new Rect(180,635,920,65),"");GUI.Label(new Rect(205,648,875,45),DemoLanguage.T(recorded?"Anomalía registrada · [E / Tab] Guardar libreta":Current==Phase.Report?"Registrando anomalía... · [Tab] Guardar libreta":"[Tab] Guardar libreta y continuar la ronda"),body);}
    // Conceals the last centimetres through the character mesh during the eye transition.
    if(!cinematics && Current==Phase.Arrival && arrival>4.3f){float a=Mathf.Sin(Mathf.Clamp01((arrival-4.3f)/.7f)*Mathf.PI);var c=GUI.color;GUI.color=new Color(0,0,0,a);GUI.DrawTexture(new Rect(0,0,1280,720),Texture2D.whiteTexture);GUI.color=c;}
   }
-  static void MenuFill(Rect rect,Color color){
-   var previous=GUI.color;GUI.color=QualitySettings.activeColorSpace==ColorSpace.Linear?color.linear:color;
-   GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=previous;
-  }
-  bool MenuButton(Rect rect,string label){
-   bool hover=rect.Contains(Event.current.mousePosition);
-   MenuFill(rect,MenuKit.Accent);
-   MenuFill(new Rect(rect.x+1,rect.y+1,rect.width-2,rect.height-2),hover?MenuKit.HoverRed:MenuKit.ButtonRed);
-   GUI.Label(rect,label,new GUIStyle(body){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold});
-   return GUI.Button(rect,GUIContent.none,GUIStyle.none);
-  }
-  void OnDestroy(){if(phoneRing)phoneRing.Stop();if(contractorVoice)contractorVoice.Stop();AudioListener.pause=false;Time.timeScale=1;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+  void OnDestroy(){menu?.Dispose();if(phoneRing)phoneRing.Stop();if(contractorVoice)contractorVoice.Stop();AudioListener.pause=false;Time.timeScale=1;Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
  }
 }

@@ -144,7 +144,7 @@ namespace Turno0313
             if (fade)
                 fade.Alpha = 0;
             bool credits = !CreditsShown;
-            GameMessages.Show(credits ? wakeMessage : againMessage, awakeHold + .5f);
+            GameMessages.Show(credits ? wakeMessage : againMessage, awakeHold + .5f, narrative: true);
             yield return new WaitForSeconds(awakeHold);
 
             if (credits)

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
+using Turno0313;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -172,14 +173,43 @@ namespace Piso13.Realidad.UI
             if (_accentBar != null) _accentBar.color = accent;
             if (_titleText != null)
             {
-                _titleText.text = entry.Title;
+                _titleText.text = DemoLanguage.T(entry.Title);
                 _titleText.color = accent;
             }
             if (_descriptionText != null)
             {
-                _descriptionText.text = entry.Description;
+                _descriptionText.text = DescriptionText(entry.Description);
                 _descriptionText.color = UIAnimator.TextPrimary;
             }
+        }
+
+        // Keep classification in the original language so warning colors and icons
+        // never depend on a translation. Localize the visible text at display time.
+        static string DescriptionText(string text)
+        {
+            if (text == "Debo recoger mi linterna para empezar el turno" ||
+                text == "Creo que debería revisar las cámaras, tal vez encuentre algo.")
+                return DemoLanguage.Narrative(text);
+            if (DemoSettings.Current.language == 0) return text;
+
+            const string reward = " (+10% Realidad)";
+            if (text.EndsWith(reward, System.StringComparison.Ordinal))
+                return DemoLanguage.T(text.Substring(0, text.Length - reward.Length)) + " (+10% " + DemoLanguage.T("Realidad") + ")";
+            if (text.StartsWith("FALSA ALARMA:", System.StringComparison.Ordinal))
+            {
+                int end = text.IndexOf(" no es una anomalía", System.StringComparison.Ordinal);
+                string subject = end > "FALSA ALARMA: ".Length ? text.Substring("FALSA ALARMA: ".Length, end - "FALSA ALARMA: ".Length) : "";
+                if (subject == "El teléfono vintage") subject = "Teléfono Vintage";
+                if (subject == "La cafetera") subject = "Cafetera";
+                string label = subject.Length == 0 ? "" : " · " + DemoLanguage.T(subject);
+                int value = text.LastIndexOf("Realidad: ", System.StringComparison.Ordinal);
+                string remaining = value >= 0 ? " · " + text.Substring(value + "Realidad: ".Length).TrimEnd(')') : "";
+                return DemoLanguage.T("FALSA ALARMA") + label + " (-10% " + DemoLanguage.T("Realidad") + remaining + ")";
+            }
+            const string wait = "No puedes reportar todavía. Debes inspeccionar la zona (";
+            if (text.StartsWith(wait, System.StringComparison.Ordinal) && text.EndsWith("s)", System.StringComparison.Ordinal))
+                return string.Format(DemoLanguage.T(wait + "{0}s)"), text.Substring(wait.Length, text.Length - wait.Length - 2));
+            return DemoLanguage.T(text);
         }
 
         static void ClassifyMessage(string raw, out string title, out string description, out NotificationKind kind)

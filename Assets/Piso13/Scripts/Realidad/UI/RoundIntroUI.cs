@@ -24,6 +24,7 @@ namespace Piso13.Realidad.UI
         P13RealidadGame _game;
         bool _isVisible;
         InputPrompts.Scheme _lastScheme;
+        int language = -1;
 
         public bool IsVisible => _isVisible;
 
@@ -52,17 +53,21 @@ namespace Piso13.Realidad.UI
             if (!shouldShow) return;
 
             if (_floorTitleText != null)
-                _floorTitleText.text = $"Ronda del piso {floorNumber}";
+                _floorTitleText.text = string.Format(DemoLanguage.T("Ronda del piso {0}"), floorNumber);
 
             if (_objectiveText != null)
-                _objectiveText.text = $"Encuentra y reporta {totalAnomalies} anomalías.";
+                _objectiveText.text = string.Format(DemoLanguage.T("Encuentra y reporta {0} anomalías."), totalAnomalies);
 
             var scheme = InputPrompts.Current;
-            if (_startButtonText != null && (scheme != _lastScheme || string.IsNullOrEmpty(_startButtonText.text)))
+            if (_headerText) _headerText.text = DemoLanguage.T("AVISO DE SEGURIDAD");
+            if (_subObjectiveText) _subObjectiveText.text = DemoLanguage.T("Revisa las habitaciones y las cámaras.");
+            if (_warningText) _warningText.text = DemoLanguage.T("No todo lo extraño es una anomalía.");
+            if (_startButtonText != null && (language != DemoSettings.Current.language || scheme != _lastScheme || string.IsNullOrEmpty(_startButtonText.text)))
             {
                 _lastScheme = scheme;
+                language = DemoSettings.Current.language;
                 string key = scheme == InputPrompts.Scheme.Keyboard ? "[E]" : (scheme == InputPrompts.Scheme.PlayStation ? "[X]" : "[A]");
-                _startButtonText.text = $"{key} Iniciar ronda";
+                _startButtonText.text = key + " " + DemoLanguage.T("Iniciar ronda");
             }
         }
 

@@ -59,7 +59,7 @@ namespace Turno0313
             Running = true;
             if (reality)
                 reality.Begin();
-            GameMessages.Show(startMessage, 4f);
+            GameMessages.Show(startMessage, 4f, narrative: true);
             Started?.Invoke();
         }
 
@@ -140,7 +140,7 @@ namespace Turno0313
 
             if (player)
                 player.SetControl(true);
-            GameMessages.Show(backMessage, 4f);
+            GameMessages.Show(backMessage, 4f, narrative: true);
             Returning = false;
             ReturnedToDream?.Invoke();
         }

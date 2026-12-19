@@ -15,14 +15,16 @@ namespace Turno0313
         public float master = .85f, music = .65f, effects = .8f, ambience = .65f, voices = .85f;
         public float sensitivity = 1, brightness;
         public int symbols, priority = 1, resolution;
-        public bool fullscreen;
+        public bool fullscreen, setupCompleted;
+        public int language, subtitleLanguage = -1, audioProfile;
+        public bool subtitles = true;
         public List<Override> bindings = new List<Override>();
         [Serializable] public class Override { public string action, path; public int index; }
         static DemoSettings current;
         public static DemoSettings Current => current ?? (current = Load());
         static DemoSettings Load()
         {
-            try { var s = JsonUtility.FromJson<DemoSettings>(PlayerPrefs.GetString(SaveKey, "{}")) ?? new DemoSettings(); s.Validate(); return s; }
+            try { var s = new DemoSettings(); JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(SaveKey, "{}"), s); s.Validate(); return s; }
             catch { return new DemoSettings(); }
         }
         static float Clamp(float v, float lo, float hi, float fallback) => float.IsNaN(v) || float.IsInfinity(v) ? fallback : Mathf.Clamp(v, lo, hi);
@@ -32,6 +34,9 @@ namespace Turno0313
             effects = Clamp(effects, 0, 1, .8f); ambience = Clamp(ambience, 0, 1, .65f); voices = Clamp(voices, 0, 1, .85f);
             sensitivity = Clamp(sensitivity, .3f, 2, 1); brightness = Clamp(brightness, -.15f, .15f, 0);
             symbols = Mathf.Clamp(symbols, 0, 2); priority = Mathf.Clamp(priority, 0, 2); resolution = Mathf.Clamp(resolution, 0, 1);
+            if (language < 0 || language >= DemoLanguage.Names.Length) language = 0;
+            if (subtitleLanguage < -1 || subtitleLanguage >= DemoLanguage.Names.Length) subtitleLanguage = -1;
+            if (audioProfile < 0 || audioProfile > 4) audioProfile = 0;
             if (bindings == null) bindings = new List<Override>();
         }
         public void Save()
@@ -58,7 +63,8 @@ namespace Turno0313
                 StoreBindings();
             }
             else if (tab == 1) { brightness = 0; priority = 1; resolution = 0; fullscreen = false; }
-            else { master = defaults.master; music = defaults.music; effects = defaults.effects; ambience = defaults.ambience; voices = defaults.voices; }
+            else if (tab == 3) { language = 0; subtitleLanguage = -1; subtitles = true; }
+            else { audioProfile = 0; master = defaults.master; music = defaults.music; effects = defaults.effects; ambience = defaults.ambience; voices = defaults.voices; }
             Save();
             if (tab == 1) ApplyDisplay();
         }
@@ -135,13 +141,30 @@ namespace Turno0313
             Route(source, "Effects"); source.PlayOneShot(clip, gain);
         }
         public static float Decibels(float gain) => gain <= .0001f ? -80 : 20 * Mathf.Log10(gain);
+        // Keep the device layout chosen by the OS. Reinitializing the audio
+        // engine here would interrupt the call and reset the subtitle clock.
+        public static int Profile(int selected, AudioSpeakerMode mode)
+        {
+            if (selected != 0) return selected;
+            if (mode == AudioSpeakerMode.Mono) return 3;
+            return mode == AudioSpeakerMode.Surround || mode == AudioSpeakerMode.Quad ||
+                mode == AudioSpeakerMode.Mode5point1 || mode == AudioSpeakerMode.Mode7point1 ? 4 : 2;
+        }
+        void OnEnable() => AudioSettings.OnAudioConfigurationChanged += DeviceChanged;
+        void OnDisable() => AudioSettings.OnAudioConfigurationChanged -= DeviceChanged;
+        void DeviceChanged(bool changed) => Apply();
         public static void Apply()
         {
             var s = DemoSettings.Current;
             if (Mixer)
             {
-                Mixer.SetFloat("Master", Decibels(s.master)); Mixer.SetFloat("Music", Decibels(s.music));
-                Mixer.SetFloat("Effects", Decibels(s.effects)); Mixer.SetFloat("Ambience", Decibels(s.ambience)); Mixer.SetFloat("Voices", Decibels(s.voices));
+                int profile = Profile(s.audioProfile, AudioSettings.driverCapabilities);
+                bool headphones = profile == 1, compact = profile == 3;
+                Mixer.SetFloat("Master", Decibels(s.master));
+                Mixer.SetFloat("Music", Decibels(s.music * (compact ? .72f : 1)));
+                Mixer.SetFloat("Effects", Decibels(s.effects * (headphones ? .75f : compact ? .8f : 1)));
+                Mixer.SetFloat("Ambience", Decibels(s.ambience * (headphones ? .88f : compact ? .55f : profile == 4 ? .82f : 1)));
+                Mixer.SetFloat("Voices", Decibels(s.voices));
             }
             if (!instance) return;
             if (instance.color) instance.color.postExposure.value = s.brightness * 4;

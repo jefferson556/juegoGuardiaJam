@@ -130,7 +130,7 @@ namespace Turno0313
             GUI.DrawTexture(new Rect(x, y, barW * value, barH), Texture2D.whiteTexture);
 
             GUI.color = new Color(1, 1, 1, appear);
-            Shadowed(new Rect(x, y - 30, barW, 24), "SUEÑO", caption);
+            Shadowed(new Rect(x, y - 30, barW, 24), DemoLanguage.T("SUEÑO"), caption);
             if (dev)
                 Shadowed(new Rect(x, y + barH + 4, barW, 20), (value * 100).ToString("0") + " %   +" + (sleep.Rate * 100).ToString("0.00") + " %/s   (F5 +20 %)", debug);
         }
@@ -144,7 +144,7 @@ namespace Turno0313
             GUI.color = new Color(.55f, .56f, .58f, .8f);
             GUI.DrawTexture(new Rect(px, py, pw, 3), Texture2D.whiteTexture);
             GUI.color = Color.white;
-            GUI.Label(new Rect(px, py + 12, pw, 28), "PANEL DE ALARMA", title);
+            GUI.Label(new Rect(px, py + 12, pw, 28), DemoLanguage.T("PANEL DE ALARMA"), title);
 
             // Display: typed digits, ERROR or OK.
             var feedback = panel.Feedback;
@@ -163,7 +163,7 @@ namespace Turno0313
                 _ => "Introduce el código de 4 dígitos."
             };
             status.normal.textColor = feedback == PanelFeedback.None ? Ink : feedback == PanelFeedback.Correct ? Ok : Alarm;
-            GUI.Label(new Rect(px, py + 126, pw, 26), line, status);
+            GUI.Label(new Rect(px, py + 126, pw, 26), DemoLanguage.T(line), status);
 
             // Timer.
             float left = Mathf.Max(0, panel.TimeLeft), t = left / Mathf.Max(.01f, panel.TimeLimit);
@@ -192,7 +192,7 @@ namespace Turno0313
                 char k = AlarmPanel.Keys[i];
                 string text = k == '<' ? "Borrar" : k == 'x' ? "Salir" : k.ToString();
                 key.fontSize = k == '<' || k == 'x' ? 18 : 30;
-                if (GUI.Button(r, text, key))
+                if (GUI.Button(r, DemoLanguage.T(text), key))
                     panel.Press(k);
             }
 
@@ -201,7 +201,7 @@ namespace Turno0313
 
         void Styles()
         {
-            caption = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter, normal = { textColor = Ink } };
+            caption = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 15, alignment = TextAnchor.MiddleCenter, normal = { textColor = Ink } };
             debug = new GUIStyle(caption) { fontSize = 12, normal = { textColor = new Color(.7f, .74f, .8f) } };
             title = new GUIStyle(caption) { fontSize = 18, fontStyle = FontStyle.Bold };
             display = new GUIStyle(caption) { fontSize = 46, fontStyle = FontStyle.Bold };
@@ -209,6 +209,7 @@ namespace Turno0313
             hint = new GUIStyle(caption) { fontSize = 13, normal = { textColor = new Color(.62f, .66f, .72f) } };
             key = new GUIStyle(GUI.skin.button)
             {
+                font = DemoLanguage.Font,
                 fontSize = 30,
                 alignment = TextAnchor.MiddleCenter,
                 normal = { background = keyNormal, textColor = Ink },

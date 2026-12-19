@@ -375,10 +375,11 @@ namespace Piso13.Realidad
             endStyle.normal.textColor = new Color(0.55f, 0.78f, 0.72f);
 
             // Textos requeridos
-            GUI.Label(new Rect(0, 160, Width, 32), "NEXORAGAMES PRESENTA", companyStyle);
+            companyStyle.font = quoteStyle.font = endStyle.font = Turno0313.DemoLanguage.Font;
+            GUI.Label(new Rect(0, 160, Width, 32), Turno0313.DemoLanguage.T("NEXORAGAMES PRESENTA"), companyStyle);
             GUI.Label(new Rect(0, 210, Width, 65), "PISO 13", titleStyle);
-            GUI.Label(new Rect(0, 310, Width, 40), "«Nunca estuviste despierto o si ?»", quoteStyle);
-            GUI.Label(new Rect(0, 380, Width, 35), "FIN DE LA DEMO", endStyle);
+            GUI.Label(new Rect(0, 310, Width, 40), Turno0313.DemoLanguage.Narrative("«Nunca estuviste despierto o si ?»"), quoteStyle);
+            GUI.Label(new Rect(0, 380, Width, 35), Turno0313.DemoLanguage.T("FIN DE LA DEMO"), endStyle);
 
             var credit = new GUIStyle(endStyle) { fontSize = 15, fontStyle = FontStyle.Normal };
             GUI.Label(new Rect(0, 570, Width, 30), Turno0313.CreditsRoll.ChaseMusic, credit);
@@ -406,7 +407,8 @@ namespace Piso13.Realidad
 
             var oldBg = GUI.backgroundColor;
             GUI.backgroundColor = new Color(0.18f, 0.28f, 0.26f);
-            if (GUI.Button(new Rect(Width * 0.5f - 160, 480, 320, 52), "Volver al menú principal", btnStyle) || keyPressed)
+            btnStyle.font = Turno0313.DemoLanguage.Font;
+            if (GUI.Button(new Rect(Width * 0.5f - 160, 480, 320, 52), Turno0313.DemoLanguage.T("Volver al menú principal"), btnStyle) || keyPressed)
             {
                 if (Game != null)
                 {

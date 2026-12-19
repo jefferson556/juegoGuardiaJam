@@ -125,7 +125,7 @@ namespace Turno0313
                 player.SetControl(true);
             if (sleep)
                 sleep.Paused = false;
-            GameMessages.Show(returnMessage, 3f);
+            GameMessages.Show(returnMessage, 3f, narrative: true);
             Restarting = false;
             Restarted?.Invoke(Night);
         }

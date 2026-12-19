@@ -222,14 +222,14 @@ namespace Turno0313
             if (title != null)
                 return;
             cover = Resources.Load<Texture2D>("UI/Cover");
-            title = new GUIStyle(GUI.skin.label) { fontSize = 55, fontStyle = FontStyle.Bold, wordWrap = true };
+            title = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 55, fontStyle = FontStyle.Bold, wordWrap = true };
             title.normal.textColor = Ink;
             heading = new GUIStyle(title) { fontSize = 24 };
-            body = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
+            body = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 18, wordWrap = true };
             body.normal.textColor = Ink;
             small = new GUIStyle(body) { fontSize = 14 };
             small.normal.textColor = new Color(.6f, .66f, .66f);
-            button = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(12, 12, 5, 5) };
+            button = new GUIStyle(GUI.skin.label) { font = DemoLanguage.Font, fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, padding = new RectOffset(12, 12, 5, 5) };
             button.normal.textColor = Ink;
         }
 
@@ -268,24 +268,25 @@ namespace Turno0313
         public void Title(Rect r, string text, Color? color = null)
         {
             title.normal.textColor = color ?? Ink;
-            GUI.Label(r, text, title);
+            GUI.Label(r, DemoLanguage.T(text), title);
         }
 
-        public void Heading(Rect r, string text) => GUI.Label(r, text, heading);
+        public void Heading(Rect r, string text) => GUI.Label(r, DemoLanguage.T(text), heading);
 
         public void Text(Rect r, string text, Color? color = null)
         {
             body.normal.textColor = color ?? Ink;
-            GUI.Label(r, text, body);
+            GUI.Label(r, DemoLanguage.T(text), body);
         }
 
-        public void Small(Rect r, string text) => GUI.Label(r, text, small);
+        public void Small(Rect r, string text) => GUI.Label(r, DemoLanguage.T(text), small);
 
         // Small text with button tokens ("{Report} reportar"), drawn for the device in use (InputPrompts).
         public void Prompts(Rect r, string text) => InputPrompts.Label(r, text, small);
 
-        public void Button(Rect r, string text, Action action, Action<int> adjust = null, bool selected = false)
+        public void Button(Rect r, string text, Action action, Action<int> adjust = null, bool selected = false, bool literal = false)
         {
+            if (!literal) text = DemoLanguage.T(text);
             int id = commands.Count;
             commands.Add(action); adjustments.Add(adjust); VisibleLabels.Add(text);
             bool inside = r.Contains(Event.current.mousePosition);
@@ -307,7 +308,11 @@ namespace Turno0313
             GUI.color = FillColor(hot ? new Color(1, .65f, .65f) : selected ? Accent : new Color(.25f, .23f, .24f));
             Border(r);
             GUI.color = old;
-            GUI.Label(r, text.ToUpperInvariant(), button);
+            var label = new GUIContent(literal ? text : text.ToUpperInvariant());
+            int size = button.fontSize;
+            while (button.fontSize > 11 && button.CalcSize(label).x > r.width) button.fontSize--;
+            GUI.Label(r, label, button);
+            button.fontSize = size;
             if (GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
                 focus = id; Confirm(); Queue(action);

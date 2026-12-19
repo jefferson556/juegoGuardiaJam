@@ -280,6 +280,18 @@ namespace Piso13.Realidad
             isCallInProgress = false;
         }
 
+        public string ActiveCaption
+        {
+            get
+            {
+                if (!isCallInProgress || !callSource || !callSource.isPlaying || Time.timeScale == 0 || AudioListener.pause ||
+                    callSource.clip != (isEndingCall ? VoiceElenaFinalClip : VoiceClip)) return "";
+                return Turno0313.DemoLanguage.Speech("Elena", Turno0313.DemoLanguage.Line(isEndingCall ? "final" : "elena", callSource.time));
+            }
+        }
+
+        void OnGUI() => Turno0313.DemoLanguage.DrawCaption(ActiveCaption);
+
         public bool CanSkipCall => isCallInProgress && Game != null && !Game.EndingSequenceTriggered && P13RealidadGame.HasLostOnce;
 
         public bool SkipCall()
